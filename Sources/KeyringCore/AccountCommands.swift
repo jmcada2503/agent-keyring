@@ -3,8 +3,8 @@ import Foundation
 /// add, edit and remove. Each one needs an approval, and locks the tool afterwards, so that the unlocked copy is never out of date.
 extension App {
     private var refusals: RefusalLimit { RefusalLimit(file: app.file("refusals")) }
-    private func prompt(_ what: String) throws -> OpenVault {
-        try PromptGate.ask(app, vault, refusals, reason: Prompt.text(what, program: Program.describe(getppid())))
+    private func prompt(_ verb: String, _ label: String) throws -> OpenVault {
+        try PromptGate.ask(app, vault, refusals, reason: Prompt.account(verb, label, program: Program.describe(getppid())))
     }
     private func note(_ event: String, _ label: String?) {
         ActivityLog(file: app.file("log")).add(LogEntry(event: event, program: Program.describe(getppid()), label: label))
@@ -24,7 +24,7 @@ extension App {
             let account = try Self.account(draft, old: nil)
             defer { account.wipe() }
             guard try !vault.labels().contains(account.label) else { throw KeyringError.labelTaken }
-            let open = try prompt("save the test account “\(Prompt.plain(account.label))”")
+            let open = try prompt("save", account.label)
             defer { open.close() }
             try vault.save(account, with: open)
             label = account.label
@@ -38,7 +38,7 @@ extension App {
     func edit(_ label: String) throws {
         guard app.form.canAsk else { throw KeyringError.terminalNeeded }
         guard try vault.labels().contains(label) else { throw KeyringError.unknownLabel }
-        let open = try prompt("change the test account “\(Prompt.plain(label))”")
+        let open = try prompt("change", label)
         defer { open.close() }
         let old = try vault.open(label, with: open)
         defer { old.wipe() }
@@ -75,7 +75,7 @@ extension App {
 
     func remove(_ label: String) throws {
         guard try vault.labels().contains(label) else { throw KeyringError.unknownLabel }
-        try prompt("delete the test account “\(Prompt.plain(label))”").close()
+        try prompt("delete", label).close()
         try vault.remove(label)
         note("removed", label)
         try lock()

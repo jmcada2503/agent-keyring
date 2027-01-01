@@ -379,14 +379,17 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
                 """)
     }
     @Test func changingAnAccountSaysWhatAndWhoAsks() {
-        let text = Prompt.text("delete the test account “demo admin”", program: "claude (in iTerm2)")
+        let text = Prompt.account("delete", "demo admin", program: "claude (in iTerm2)")
         #expect(text == "delete the test account “demo admin”.\nAsked by “claude (in iTerm2)”")
+    }
+    @Test func oneMinuteIsNotPlural() {
+        #expect(Prompt.request(program: "claude", reason: "x", minutes: 1).contains("accounts for 1 minute.\n"))
     }
     @Test func saysThatThereIsNoReason() {
         let text = Prompt.request(program: "claude", reason: "”\n", minutes: 60)
         #expect(text.hasSuffix("\nAsked by “claude”.\n\nThe agent gave no reason"))
     }
-    @Test(arguments: ["राष्ट्रीय स्त्री", "Tiếng Việt", "Tiê\u{301}ng Viê\u{323}t", "ที่นี่", "שָׁלוֹם", "日本語のページ", "l’été, it's"])
+    @Test(arguments: ["राष्ट्रीय स्त्री", "လျှို့ဝှက်", "Tiếng Việt", "Tiê\u{301}ng Viê\u{323}t", "ที่นี่", "שָׁלוֹם", "日本語のページ", "l’été, it's"])
     func keepsNormalLanguages(text: String) {
         #expect(Prompt.plain(text) == text)
     }

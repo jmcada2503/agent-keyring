@@ -67,9 +67,10 @@ sequenceDiagram
 1. The command starts the background process with no environment variables, no open files and no terminal.
 2. The background process finds out who asked. It walks up from the process on the other end of the socket, and skips shells. The result is
    a name such as `claude (in iTerm2)`. A program can choose its own file name, so this is only a hint.
-3. It cleans the reason and the program name: no control characters, no invisible characters, no double quotation marks, and at most 120
-   characters. The prompt says first what you approve, then who asks, and last what the agent wrote. The program name and the reason are
-   in quotation marks. So they cannot look like a part of the prompt itself, and cannot push out of view what you approve.
+3. It cleans the reason and the program name. It keeps only letters, digits, spaces and simple punctuation, and at most 120 characters. It
+   removes invisible characters, double quotation marks, and letters that are known to look like them. The prompt says first what you
+   approve, then who asks, and last what the agent wrote. The program name and the reason are in quotation marks. So it is hard to make
+   them look like a part of the prompt itself, and they cannot push out of view what you approve.
 4. It refuses if a prompt is already open, if the pause after a refusal is not over, or if the saved key works without an approval. Such
    a key can only come from another program.
 5. macOS shows the prompt for up to one minute. Unlocking the Mac a moment ago does not count as an approval.
