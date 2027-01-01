@@ -21,7 +21,7 @@ fingerprint or their Mac password.
 5. Sign in: `agent-keyring login "<label>" --port <port> --json`. Write the label exactly as `list` shows it. The command uses an open tab
    of that site with a sign-in form, or opens the saved sign-in page in a new tab. Do not touch the tab while it runs.
 6. `"result":"signed_in"` means it worked. Go on in that tab.
-7. Run `agent-keyring lock` when you no longer need to sign in, also if the sign-in failed.
+7. When you are finished, run `agent-keyring lock`, also if you gave up.
 
 `login` can take up to two minutes. Give `request` and `login` enough time, and do not stop them early.
 
