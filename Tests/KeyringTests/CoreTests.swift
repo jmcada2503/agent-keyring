@@ -253,6 +253,19 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         #expect(try vault.labels().count == 1)
     }
 
+    /// Keys of older versions accept only a fingerprint. After the Mac password, nobody may be told to delete good accounts.
+    @Test func aKeyThatDoesNotAcceptTheApprovalIsNotADamagedAccount() throws {
+        let keys = FakeKeys()
+        let vault = Vault(folder: temporaryFolder(), keys: keys)
+        try vault.start()
+        try vault.save(sampleAccount(), with: vault.unlock(reason: "x"))
+        keys.acceptsApproval = false
+        #expect(throws: KeyringError.keyRefused) { try vault.unlock(reason: "x") }
+        #expect(vault.reasonToStartAgain() == nil)
+        keys.acceptsApproval = true
+        #expect(try vault.openAll(with: vault.unlock(reason: "x")).count == 1)
+    }
+
     /// The real key of this Mac's Secure Enclave. It is not saved, and no prompt appears.
     @Test(.enabled(if: SecureEnclaveKeys.isAvailable)) func theRealKeyNeedsAPerson() throws {
         let keys = SecureEnclaveKeys()

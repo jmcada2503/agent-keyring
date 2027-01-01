@@ -115,8 +115,9 @@ fragment, because these can hold tokens. Error texts from the browser are droppe
 ## Encryption
 
 - The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the Mac is
-  unlocked, only on this Mac, and only after a fingerprint or
-  the Mac password (`userPresence`).
+  unlocked, only on this Mac, and only after a fingerprint or the Mac password (`userPresence`).
+- A key made by an older version accepts only a fingerprint (`biometryCurrentSet`), and an update does not change it. After the Mac password,
+  the result is then `key_refused`. The accounts are still fine.
 - Each time an account is saved, the tool makes a new, temporary P-256 key. Two shared secrets are calculated: one from the temporary key and
   the Enclave key, and one from the Enclave key with itself. HKDF-SHA256 makes one key from both, and AES-256-GCM encrypts the account with
   it.
@@ -164,7 +165,9 @@ A background process that was never unlocked ends after about two minutes.
 ## Why it was made this way
 
 **Why a fingerprint or the Mac password?** So that it works on Macs without Touch ID, with a closed lid, and after you change your fingerprints.
-The price is that anybody who knows the Mac password can open the accounts. macOS asks for it in its own window, and the tool never sees it.
+If Touch ID is missing or turned off after too many wrong tries, macOS asks for the password right away. The price is that anybody who knows
+the Mac password can open the accounts. macOS asks for it in its own window, and the tool never sees it. If you allowed an Apple Watch to
+approve requests on this Mac, macOS may offer that too.
 
 **Why a form in the terminal?** The person is already there. It opens only in a real terminal, which agents normally do not have. An agent that
 makes its own terminal could fill it in, so whoever changes the site or the code field of an account must enter its secrets again. While a
