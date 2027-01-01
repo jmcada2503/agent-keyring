@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 
 /// The parts that differ between the installed program and the test program.
@@ -15,7 +14,7 @@ struct AppEnvironment {
         return AppEnvironment(
             folder: URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/agent-keyring"),
             keys: SecureEnclaveKeys(),
-            form: AccountWindow(), clock: SleepProofClock(), screenLockName: SystemEvents.realScreenLockName,
+            form: TerminalForm(), clock: SleepProofClock(), screenLockName: SystemEvents.realScreenLockName,
             reasonToLock: { SystemEvents.reasonToLock(session: SystemEvents.currentSession()) })
     }
 }

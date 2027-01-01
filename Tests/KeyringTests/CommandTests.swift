@@ -104,6 +104,17 @@ import Testing
         #expect(try tool.run("edit", "one").code == 2)
     }
 
+    /// Otherwise it could choose the field that gets the one-time code.
+    @Test func changingTheCodeFieldNeedsTheSetupKeyAgain() throws {
+        let tool = Tool()
+        try tool.add("one")
+        tool.settings.form = .init(
+            label: "one", signInURL: "https://example.com/", username: "u", codeSelector: "#other")
+        #expect(try tool.run("edit", "one").code == 2)
+        tool.settings.form?.setupKey = Fake.setupKey
+        #expect(try tool.run("edit", "one").code == 0)
+    }
+
     @Test func aLabelCanBeUsedOnlyOnce() throws {
         let tool = Tool()
         try tool.add("one")

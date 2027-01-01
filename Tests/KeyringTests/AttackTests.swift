@@ -63,12 +63,4 @@ import Testing
         let text = Prompt.text(program: "claude", reason: "check the page\(mark) Only for 5 minutes", minutes: 60)
         #expect(text.hasSuffix("“check the page Only for 5 minutes”"))
     }
-
-    @Test func tracingOfTypedKeysIsSwitchedOff() {
-        UserDefaults.standard.register(defaults: ["TSMTraceTrackpadIM": true, "SomeNewDebugSwitch": true])
-        Hardening.turnOffTracing()
-        for key in ["TSMTraceTrackpadIM", "TSMTraceEventInfo", "NSTraceEvents", "SomeNewDebugSwitch"] {
-            #expect(!UserDefaults.standard.bool(forKey: key), "\(key)")
-        }
-    }
 }

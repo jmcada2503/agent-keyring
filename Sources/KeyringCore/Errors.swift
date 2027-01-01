@@ -2,13 +2,13 @@ import Foundation
 
 /// Everything that can go wrong. No case can carry a secret, a username or text from a web page.
 enum KeyringError: String, Error, Equatable, CaseIterable {
-    case usage, locked, refused, noAnswer = "no_answer", waitAfterRefusal = "wait_after_refusal", promptOpen = "prompt_open"
+    case usage, terminalNeeded = "terminal_needed", locked, refused, noAnswer = "no_answer", waitAfterRefusal = "wait_after_refusal", promptOpen = "prompt_open"
     case fingerprintUnavailable = "fingerprint_unavailable", fingerprintLockedOut = "fingerprint_locked_out"
     case fingerprintsChanged = "fingerprints_changed", unprotectedKey = "unprotected_key", noAccounts = "no_accounts"
     case unknownLabel = "unknown_label", tooManyFailures = "too_many_failures"
     case badLabel = "bad_label", labelTaken = "label_taken", badSignInPage = "bad_sign_in_page", badSetupKey =
         "bad_setup_key", badAccount =
-        "bad_account", secretsNeededForNewSite = "secrets_needed_for_new_site"
+        "bad_account", secretsNeededAgain = "secrets_needed_again"
     case damagedAccount = "damaged_account", unsafeFolder = "unsafe_folder", storage
     case browserUnreachable = "browser_unreachable", wrongSite = "wrong_site", noForm = "no_form", ambiguousForm =
         "ambiguous_form"
@@ -22,6 +22,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
     var message: String {
         switch self {
         case .usage: "The command was not understood. Run agent-keyring --help."
+        case .terminalNeeded: "The person must run this command in a terminal. Agents cannot use it."
         case .locked: "Locked. Run: agent-keyring request --reason \"why you need to sign in\""
         case .refused: "The person refused the request. Do not ask again unless they tell you to."
         case .noAnswer: "Nobody answered the fingerprint prompt."
@@ -46,7 +47,8 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
         case .badSetupKey:
             "That is not a setup key this tool can use. It needs the base32 key or otpauth:// address of a normal 6-digit, 30-second code."
         case .badAccount: "The username and password must be filled in."
-        case .secretsNeededForNewSite: "To move an account to another site, enter its password and setup key again."
+        case .secretsNeededAgain:
+            "To change the site, enter the password and the setup key again. To change the code field, enter the setup key again."
         case .damagedAccount:
             "A saved account was changed outside this tool or is damaged. Nothing was opened. Remove it with agent-keyring remove. If that does not work, agent-keyring add offers to start again."
         case .unsafeFolder: "The storage folder is a link or belongs to someone else. Nothing was opened."
@@ -79,7 +81,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
     /// Exit codes, as listed in --help.
     var exitCode: Int32 {
         switch self {
-        case .usage, .badLabel, .labelTaken, .badSignInPage, .badSetupKey, .badAccount, .secretsNeededForNewSite: 2
+        case .usage, .terminalNeeded, .badLabel, .labelTaken, .badSignInPage, .badSetupKey, .badAccount, .secretsNeededAgain: 2
         case .locked: 3
         case .refused, .noAnswer, .cancelled: 4
         case .waitAfterRefusal, .promptOpen: 5
