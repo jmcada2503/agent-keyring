@@ -17,7 +17,7 @@ enum Prompt {
     private static func text(_ action: String, program: String) -> String {
         "\(action).\nAsked by “\(plain(program))”"
     }
-    /// Keeps letters, digits, spaces and simple punctuation, so that no text can look like the end of a quotation.
+    /// Keeps letters, digits, spaces and simple punctuation, so that it is hard to imitate the end of a quotation.
     /// The patterns look at single code points: one Swift `Character` can hide a quotation mark behind a letter.
     static func plain(_ text: String) -> String {
         let rules = [
