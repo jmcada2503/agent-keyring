@@ -165,6 +165,14 @@ private final class Driver: @unchecked Sendable {
         return pid
     }
     func noteFolder(_ when: String) -> [String] { evidence.add(folder: tool.folder, when) }
+    /// What another app finds on the clipboard, once the tool has removed its own text.
+    func noteClipboard(_ when: String) {
+        #expect(tool.clipboardIsEmpty(within: 15), "\(when)")
+        let clipboard = tool.clipboard
+        let types = clipboard.types ?? []
+        let text = types.map { "\($0.rawValue): \(clipboard.string(forType: $0) ?? "-")" }.joined(separator: "\n")
+        evidence.add("clipboard, \(when)", Data("\(types.count) types\n\(text)".utf8))
+    }
     /// The answer as the background process sends it, before the command line tool picks from it.
     func ask(_ message: String) throws {
         let connection = try SocketClient.connect(to: tool.socket.path)
@@ -256,7 +264,7 @@ private struct SystemLog {
         #expect(ran.isSuperset(of: ["doctor failed", "--help done", "help done", "nothing failed", "export failed"]))
         #expect(evidence.codes.count >= 2, "\(evidence.codes)")  // both good sign-ins can fall in the same 30 seconds
         let places = evidence.items.map(\.place)
-        for place in ["log.old", "accounts/", "used-codes", "socket answer", "arguments and environment", "printed"] {
+        for place in ["log.old", "accounts/", "used-codes", "socket answer", "arguments and environment", "printed", "clipboard"] {
             #expect(places.contains { $0.hasPrefix(place) }, "\(place) is not in \(places)")
         }
     }
@@ -325,6 +333,7 @@ private struct SignInSteps {
         try await editAndRemove()
         try await unlock()
         try await signIn()
+        try await copy()
         try askTheBackgroundProcess()
         try await lookAfterSigningIn()
         try await lock()
@@ -340,6 +349,7 @@ private struct SignInSteps {
     /// With everything that can be wrong with a form.
     private func save() async throws {
         let url = good.url("normal")
+        tool.settings.copySeconds = 5
         tool.settings.form = nil
         try await driver.run(["add"], 4)
         driver.form("bad\u{202e}label", url)
@@ -357,6 +367,7 @@ private struct SignInSteps {
         try await driver.add("getform", getForm.url("getform"))
         try await driver.add("moved", moved.url("redirect"))
         try await driver.add("old", "https://example.com/")
+        try await driver.add("app", "")
         try await driver.add("gone", "https://example.com/")
         driver.form("good", url)
         try await driver.run(["add"], 2)  // the label is taken
@@ -406,10 +417,30 @@ private struct SignInSteps {
         }
     }
 
+    /// A copied value is pasted, or nobody pastes it. What `lock` does with it is in `lock` below.
+    private func copy() async throws {
+        for (credential, value) in [("username", Fake.username), ("password", Fake.password)] {
+            try await driver.run(["copy", "app", credential], 0, "copied")
+            #expect(tool.paste() == value)
+            driver.noteClipboard("after pasting the \(credential)")
+        }
+        try await driver.run(["copy", "app", "code"], 0, "copied")
+        driver.evidence.add(codes: [try #require(tool.paste())])
+        driver.noteClipboard("after pasting the code")
+        try await driver.run(["copy", "app", "password"], 0, "copied")
+        driver.noteClipboard("after nobody pasted")
+        try await driver.run(["copy", "good", "password"], 2, "website_account")
+        try await driver.run(["copy", "nobody", "password"], 10, "unknown_label")
+        try await driver.run(["login", "app"] + port, 2, "app_account")
+        driver.noteClipboard("after refusals")
+    }
+
     private func askTheBackgroundProcess() throws {
         try driver.ask("{\"command\":\"status\"}")
         try driver.ask("{\"command\":\"login\",\"label\":\"wrong password\",\"port\":\(TestBrowser.shared.port)}")
         try driver.ask("{\"command\":\"login\",\"label\":\"good\",\"port\":1}")
+        try driver.ask("{\"command\":\"copy\",\"label\":\"app\",\"credential\":\"username\"}")
+        try driver.ask("{\"command\":\"copy\",\"label\":\"good\",\"credential\":\"password\"}")
         try driver.ask("{\"command\":\"get\",\"label\":\"good\"}")
         try driver.ask("nonsense")
     }
@@ -424,11 +455,15 @@ private struct SignInSteps {
 
     private func lock() async throws {
         let pid = try tool.sessionProcess()
+        try await driver.run(["copy", "app", "password"], 0, "copied")
+        #expect(tool.paste() == Fake.password)
         try await driver.run(["lock"], 0, "locked")
         #expect(tool.waitUntilStopped(pid))
+        driver.noteClipboard("locked")
         _ = driver.noteFolder("locked")
         try await driver.run(all: [["status"], ["list"], ["log"], ["lock"]], 0)
         try await driver.run(["login", "good"] + port, 3, "locked")
+        try await driver.run(["copy", "app", "password"], 3, "locked")
     }
 
     /// Makes the log so long that the tool starts a new one. The real entries stay at the start of the old one.

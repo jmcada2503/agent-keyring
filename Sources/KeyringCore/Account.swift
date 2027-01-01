@@ -2,8 +2,10 @@ import Foundation
 
 struct Account {
     let label: String
+    /// Empty for an account of an app. Only such an account can be copied.
     let signInURL: String
-    let origin: Origin
+    /// Nil for an account of an app.
+    let origin: Origin?
     var username: String
     let password: SecretBytes
     /// Nil when the site never asks for a code.
@@ -20,11 +22,14 @@ struct Account {
         }
         self.label = label
         self.signInURL = signInURL
-        origin = try Origin(signInPage: signInURL)
+        origin = try Self.origin(of: signInURL)
         self.username = username
         self.password = password
         self.setupKey = setupKey
         self.codeSelector = codeSelector?.isEmpty == true ? nil : codeSelector
+    }
+    static func origin(of signInURL: String) throws -> Origin? {
+        signInURL.isEmpty ? nil : try Origin(signInPage: signInURL)
     }
     func wipe() {
         password.wipe()

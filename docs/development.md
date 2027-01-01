@@ -42,6 +42,7 @@ not installed.
 | `CoreTests` | One-time codes, comparing sites, encryption and files, the hour, the pause after a refusal, the text of the prompt |
 | `CommandTests` | The commands, everything that locks, and odd messages on the socket |
 | `SignInTests` | Signing in on good, slow, broken and hostile pages |
+| `CopyTests` | `copy`: one paste, the time limit, locking, and that website accounts are refused |
 | `AttackTests` | Attacks by a program of the same macOS user |
 | `LeakTests` | That no secret is left anywhere |
 | `LeakSearchFinds` | That the leak search itself works: it must find secrets that were planted on purpose |
@@ -51,14 +52,18 @@ not installed.
 
 The tests do not touch your saved accounts. Each test uses its own temporary folder.
 
+They also never touch the clipboard of this Mac. Each test has a private clipboard with its own name. Do the same in experiments, because the
+person at the computer may have something on the real one.
+
 ## The test-only program
 
-A test cannot approve a prompt. So there is a second program, `agent-keyring-fake`. It uses the same code (`KeyringCore`), but three parts are
+A test cannot approve a prompt. So there is a second program, `agent-keyring-fake`. It uses the same code (`KeyringCore`), but four parts are
 replaced by those in `Sources/KeyringFakes`:
 
 - the key: a normal software key in place of the Secure Enclave;
 - the person: the answer to the prompt and what is typed into the form come from a settings file. `TerminalTests` use the real form;
-- the clock: a test can move it forward, or make it look as if the Mac slept.
+- the clock: a test can move it forward, or make it look as if the Mac slept;
+- the clipboard: a private one.
 
 The test helper `Tool` starts it as a real process, with its own folder and settings file: `agent-keyring-fake --config <file> <command>`.
 
@@ -94,6 +99,7 @@ To test a new kind of page, add a version to `TestSite.swift` and its name to th
 - everything that the commands printed, and the raw answers of the background process;
 - every file in the tool's folder, with file names, at several moments;
 - new temporary files;
+- the clipboard, after a value was pasted, after nobody pasted it, and after locking;
 - the arguments and environment variables of the background process;
 - the system log of macOS.
 
@@ -124,6 +130,9 @@ The tests cannot do these things, because they need a person, the real Secure En
 6. Unlock it, then lock the screen. After you come back, `status` says `Locked.` and `log` says why.
 7. The same with real sleep, with a switch to another macOS user, and with a log out.
 8. `login` works in a normal Chrome window. The tests use a browser without a window.
+9. Save an account without a sign-in page. `copy` its password and paste it into a native app, an Electron app and a terminal. The text appears
+   once, and a second paste some seconds later gives nothing. Then look at the clipboard history of Spotlight (macOS 26) and of any history
+   app that you use: the value must not be there.
 
 The automatic tests only imitate these events. They send a test message in place of the screen lock, move the clock in place of sleep, and
 send the signals of a log out.

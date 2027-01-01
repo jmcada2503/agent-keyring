@@ -76,4 +76,16 @@ final class CodeLedger {
         try PrivateFile.write(JSONEncoder().encode(used), to: file)
         return .use(counter: current)
     }
+    /// Waits for a code that was not used yet and that stays valid for a moment.
+    func nextCode(for account: Account, in session: Session) async throws -> String {
+        guard let key = account.setupKey else { throw KeyringError.codeNeeded }
+        while true {
+            guard session.isUnlocked else { throw KeyringError.locked }
+            switch try reserve(label: account.label, now: Date().timeIntervalSince1970) {
+            case .use(let counter): return key.code(counter: counter)
+            case .wait(let seconds): try await Task.sleep(for: .seconds(min(seconds + 0.05, 1)))
+            case .clockMovedBack: throw KeyringError.clockMovedBack
+            }
+        }
+    }
 }

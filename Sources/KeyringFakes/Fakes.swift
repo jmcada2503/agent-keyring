@@ -1,5 +1,5 @@
+import AppKit
 import CryptoKit
-import Foundation
 @testable import KeyringCore
 
 /// TESTS ONLY. A software key with scripted answers. This module is not linked into the installed program.
@@ -60,6 +60,9 @@ struct FakeSettings: Codable {
     var startAgain = false
     var clockOffset = 0.0
     var sleptSeconds = 0.0
+    var copySeconds = 30.0
+    /// A private clipboard. The tests never touch the real one.
+    var clipboardName = "local.agent-keyring.test.clipboard." + UUID().uuidString
     var screenLockName = "local.agent-keyring.test." + UUID().uuidString
     init(folder: String) { self.folder = folder }
 
@@ -73,11 +76,13 @@ struct FakeSettings: Codable {
         keys.config = config
         var app = AppEnvironment(
             folder: URL(fileURLWithPath: settings.folder), keys: keys, form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),
-            clock: ScriptedClock(config: config), screenLockName: settings.screenLockName, reasonToLock: { nil })
+            clock: ScriptedClock(config: config), screenLockName: settings.screenLockName, reasonToLock: { nil },
+            clipboard: { NSPasteboard(name: .init(settings.clipboardName)) })
         app.backgroundArguments = ["--config", config.path]
         app.timing.noForm = 3.6
         app.timing.page = 6
         app.timing.result = 8
+        app.timing.copy = settings.copySeconds
         return app
     }
 }

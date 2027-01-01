@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Testing
 @testable import KeyringCore
 @testable import KeyringFakes
@@ -15,10 +15,10 @@ enum Fake {
 
 /// Every command, and arguments that none of them may accept.
 enum CommandLines {
-    static let all = ["add", "edit", "remove", "list", "status", "request", "login", "lock", "log", "doctor"]
+    static let all = ["add", "edit", "remove", "list", "status", "request", "login", "copy", "lock", "log", "doctor"]
     static let wrong = [
         [], ["--version"],
-        ["get", "one"], ["show", "one"], ["copy", "one"], ["export", "one"], ["print", "one"], ["dump", "one"],
+        ["get", "one"], ["show", "one"], ["export", "one"], ["print", "one"], ["dump", "one"],
         ["reveal", "one"], ["show"],
         ["add", "one"], ["edit"], ["remove"], ["remove", "one", "two"],
         ["list", "one"], ["status", "--what"], ["lock", "now"], ["log", "--all"], ["doctor", "--port", "1"],
@@ -26,6 +26,7 @@ enum CommandLines {
         ["request", "--reason", "x", "--minutes", "0"], ["request", "--reason", "x", "--minutes", "61"],
         ["login"], ["login", "one", "two"], ["login", "one", "--port", "x"], ["login", "one", "--port", "70000"],
         ["login", "one", "--host", "10.0.0.1"],
+        ["copy"], ["copy", "one"], ["copy", "one", "setup-key"], ["copy", "one", "password", "code"], ["copy", "one", "code", "--port", "1"],
     ]
 }
 
@@ -100,6 +101,7 @@ final class Tool: @unchecked Sendable {
     }
     deinit {
         _ = try? run("lock")
+        clipboard.releaseGlobally()
         for file in [folder, config, program.deletingLastPathComponent()] { try? FileManager.default.removeItem(at: file) }
     }
     private func save() { try! JSONEncoder().encode(settings).write(to: config, options: .atomic) }
@@ -143,6 +145,20 @@ final class Tool: @unchecked Sendable {
     func login() async throws -> ProgramResult {
         let port = "\(TestBrowser.shared.port)"
         return try await Task.detached { try self.run("login", "demo", "--port", port, "--json") }.value
+    }
+
+    // MARK: Its clipboard
+
+    var clipboard: NSPasteboard { NSPasteboard(name: .init(settings.clipboardName)) }
+    /// Reads the clipboard as an app does when somebody pastes.
+    func paste() -> String? { clipboard.string(forType: .string) }
+    func clipboardIsEmpty(within seconds: Double) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while !(clipboard.types ?? []).isEmpty {
+            if Date() >= end { return false }
+            usleep(50_000)
+        }
+        return true
     }
 
     // MARK: Looking at what it does

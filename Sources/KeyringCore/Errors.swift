@@ -10,6 +10,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
     case badLabel = "bad_label", labelTaken = "label_taken", badSignInPage = "bad_sign_in_page", badSetupKey =
         "bad_setup_key", badAccount =
         "bad_account", secretsNeededAgain = "secrets_needed_again"
+    case websiteAccount = "website_account", appAccount = "app_account"
     case damagedAccount = "damaged_account", unsafeFolder = "unsafe_folder", storage
     case browserUnreachable = "browser_unreachable", wrongSite = "wrong_site", noForm = "no_form", ambiguousForm =
         "ambiguous_form"
@@ -45,7 +46,10 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
             "That is not a setup key this tool can use. It needs the base32 key or otpauth:// address of a normal 6-digit, 30-second code."
         case .badAccount: "The username and password must be filled in."
         case .secretsNeededAgain:
-            "To change the site, enter the password and the setup key again. To change the code field, enter the setup key again."
+            "To change or remove the site, enter the password and the setup key again. To change the code field, enter the setup key again."
+        case .websiteAccount:
+            "This account is for a website, so it is never copied. Sign in with agent-keyring login."
+        case .appAccount: "This account is for an app and has no sign-in page. Use agent-keyring copy."
         case .damagedAccount:
             "A saved account was changed outside this tool or is damaged. Nothing was opened. Remove it with agent-keyring remove. If that does not work, agent-keyring add offers to start again."
         case .unsafeFolder: "The storage folder is a link or belongs to someone else. Nothing was opened."
@@ -65,7 +69,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
             "The site showed an error after the username and password. They may be wrong, the account may be locked, or the site may have a problem."
         case .rejectedCode: "The site did not accept the one-time code."
         case .noCodeStep: "The username and password were sent, but the page did not ask for a code in time."
-        case .codeNeeded: "The site asked for a one-time code, but no setup key is saved with this account."
+        case .codeNeeded: "A one-time code is needed, but no setup key is saved with this account."
         case .unclear: "Everything was sent, but the page did not show a clear result in time."
         case .clockMovedBack:
             "The clock of this Mac moved back, so the next code could be one that was already used. Try again later."
@@ -78,7 +82,8 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
     /// Exit codes, as listed in --help.
     var exitCode: Int32 {
         switch self {
-        case .usage, .terminalNeeded, .badLabel, .labelTaken, .badSignInPage, .badSetupKey, .badAccount, .secretsNeededAgain:
+        case .usage, .terminalNeeded, .badLabel, .labelTaken, .badSignInPage, .badSetupKey, .badAccount, .secretsNeededAgain,
+            .websiteAccount, .appAccount:
             2
         case .locked: 3
         case .refused, .noAnswer, .cancelled: 4

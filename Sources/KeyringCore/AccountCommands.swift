@@ -57,8 +57,9 @@ extension App {
 
     static func account(_ d: AccountDraft, old: Account?) throws -> Account {
         if let old {
-            // An agent could fill in the form too. So whoever changes where a saved secret is typed must know that secret.
-            let newSite = try Origin(signInPage: d.signInURL) != old.origin
+            // An agent could fill in the form too. So whoever changes where a saved secret is typed must know that secret. The same is
+            // true for a website account that becomes an app account, because that one can be copied.
+            let newSite = try Account.origin(of: d.signInURL) != old.origin
             let newCodeField = d.codeSelector != old.codeSelector ?? ""
             if newSite && d.password.isEmpty || (newSite || newCodeField) && old.setupKey != nil && d.setupKey.isEmpty {
                 throw KeyringError.secretsNeededAgain

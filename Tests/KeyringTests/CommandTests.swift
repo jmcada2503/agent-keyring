@@ -143,7 +143,7 @@ import Testing
         let tool = Tool()
         let help = try tool.run("--help")
         #expect(help.code == 0)
-        for word in ["request", "login", "status", "list", "lock", "doctor", "--json", "Exit codes", "test accounts"] {
+        for word in ["request", "login", "copy", "status", "list", "lock", "doctor", "--json", "Exit codes", "test accounts"] {
             #expect(help.out.contains(word), "\(word)")
         }
         for command in CommandLines.all {
@@ -152,7 +152,7 @@ import Testing
         }
     }
 
-    /// Also commands that would show or copy a secret: there are none.
+    /// Also commands that would show a secret: there are none.
     @Test(arguments: CommandLines.wrong) func wrongArguments(arguments: [String]) throws {
         #expect(try Tool().run(arguments).code == 2)
     }
@@ -221,6 +221,7 @@ import Testing
             "\n", "{}\n", "{\"command\":\"get\",\"label\":\"demo\"}\n", "[1,2]\n",
             String(repeating: "a", count: 100_000) + "\n", "{\"command\":\"login\"}\n",
             "{\"command\":\"login\",\"label\":\"demo\",\"port\":-4}\n",
+            "{\"command\":\"copy\",\"label\":\"demo\"}\n", "{\"command\":\"copy\",\"label\":\"demo\",\"credential\":\"all\"}\n",
         ] {
             let fd = try SocketClient.connect(to: path)
             defer { close(fd) }
