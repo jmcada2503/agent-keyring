@@ -198,8 +198,8 @@ If I refuse, do not ask again unless I tell you to.
 ## How approval works
 
 When an agent runs `request`, macOS asks for your fingerprint. You can always choose to enter your Mac password there instead. The window
-belongs to macOS, so the tool never sees that password. The prompt says for how long, which program asks, and the reason that the agent
-wrote:
+belongs to macOS, so the tool never sees that password. If you allowed an Apple Watch to approve requests on this Mac, macOS may offer
+that too. The prompt says for how long, which program asks, and the reason that the agent wrote:
 
 ```text
 "agent-keyring" is trying to let agents sign in with ALL your saved test accounts for 60 minutes.
@@ -285,6 +285,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `browser_unreachable` | 9 | No browser answered on that port. Start it with `--remote-debugging-port`, or correct `--port`. |
 | `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
 | `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
+| `key_refused` | 11 | The key comes from an older version and accepts only a fingerprint. The accounts are fine, so do not delete them. Try again with your fingerprint. |
 | `damaged_account` | 11 | An account file was changed or is damaged, so none is opened. `edit <label>` fails with the same message for the damaged one. Delete it with `remove <label>`. If that fails too, `add` offers to start again. |
 
 `log` shows what happened before, and `doctor` finds problems with the setup.
