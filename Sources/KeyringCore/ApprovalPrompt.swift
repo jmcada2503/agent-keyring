@@ -1,23 +1,25 @@
 import Foundation
 
-/// The text in the approval prompt. Part of it was written by an agent.
-/// macOS puts: "agent-keyring" is trying to … in front of it and a full stop after it, and cuts off the end of a very long
-/// text. So what the person approves comes first, and the agent's message last.
+/// The text in the approval prompt. macOS puts: "agent-keyring" is trying to … in front of it and a full stop after it.
+/// What the person approves comes first, because macOS cuts off the end of a very long text. Everything that others wrote is in
+/// quotation marks. Each line ends like a sentence, so the text still reads well if macOS does not show the line breaks.
 enum Prompt {
     static func request(program: String, reason: String, minutes: Int) -> String {
         let said = plain(reason)
         return text("let agents sign in with ALL your saved test accounts for \(minutes) minutes", program: program)
-            + "\n\nThe agent wrote:\n“\(said.isEmpty ? "no reason given" : said)”"
+            + ".\n\n" + (said.isEmpty ? "The agent gave no reason" : "The agent wrote:\n“\(said)”")
     }
     static func text(_ action: String, program: String) -> String {
-        "\(action).\nAsked by: \(plain(program))"
+        "\(action).\nAsked by “\(plain(program))”"
     }
     /// Keeps letters, digits, spaces and simple punctuation, so that no text can look like the end of a quotation.
-    /// Leaves out letters with a pile of accents, because those are drawn over the lines above.
     static func plain(_ text: String) -> String {
-        CleanText.clean(text, limit: 120).filter {
-            ($0.isLetter || $0.isNumber || " .,:;!?'’()/-_+&@#%=…".contains($0)) && $0.unicodeScalars.count <= 4
-        }
+        CleanText.clean(text, limit: 120)
+            .filter { ($0.isLetter || $0.isNumber || " .,:;!?'’()/-_+&@#%=…".contains($0)) && !"ʺˮ".contains($0) }
+            // Two apostrophes look like a quotation mark.
+            .replacingOccurrences(of: "['’ʼʹ]{2,}", with: "’", options: .regularExpression)
+            // A pile of accents on one letter would cover the lines above it. No common language needs more than four.
+            .replacingOccurrences(of: #"(\p{M}{4})\p{M}+"#, with: "$1", options: .regularExpression)
     }
 }
 

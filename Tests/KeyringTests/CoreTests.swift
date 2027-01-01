@@ -372,7 +372,7 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         #expect(
             text == """
                 let agents sign in with ALL your saved test accounts for 60 minutes.
-                Asked by: claude (in iTerm2)
+                Asked by “claude (in iTerm2)”.
 
                 The agent wrote:
                 “Check the admin page on example.com”
@@ -380,7 +380,15 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
     }
     @Test func changingAnAccountSaysWhatAndWhoAsks() {
         let text = Prompt.text("delete the test account “demo admin”", program: "claude (in iTerm2)")
-        #expect(text == "delete the test account “demo admin”.\nAsked by: claude (in iTerm2)")
+        #expect(text == "delete the test account “demo admin”.\nAsked by “claude (in iTerm2)”")
+    }
+    @Test func saysThatThereIsNoReason() {
+        let text = Prompt.request(program: "claude", reason: "”\n", minutes: 60)
+        #expect(text.hasSuffix("\nAsked by “claude”.\n\nThe agent gave no reason"))
+    }
+    @Test(arguments: ["राष्ट्रीय स्त्री", "Tiếng Việt", "Tiê\u{301}ng Viê\u{323}t", "ที่นี่", "שָׁלוֹם", "日本語のページ", "l’été, it's"])
+    func keepsNormalLanguages(text: String) {
+        #expect(Prompt.plain(text) == text)
     }
     @Test func cleansWhatTheAgentWrote() {
         let text = Prompt.request(
@@ -393,7 +401,7 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         #expect(text.filter { $0 == "\n" }.count == 4)  // only our own line breaks
         let withoutBreaks = text.replacing("\n", with: "")
         #expect(!withoutBreaks.unicodeScalars.contains { $0.value < 32 || [0x202e, 0x200b].contains($0.value) })
-        #expect(text.filter { $0 == "”" }.count == 1)
+        #expect(text.filter { $0 == "”" }.count == 2)  // one for the program, one for the reason
         #expect(text.hasSuffix("”"))
         #expect(text.count < 320)
     }
