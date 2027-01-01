@@ -55,6 +55,18 @@ shasum -a 256 /usr/local/bin/agent-keyring     # must be the checksum that build
 agent-keyring doctor                           # every line should start with "ok"
 ```
 
+**5. Teach your AI agent to use it.** This repository has a skill, a short text that tells an agent when and how to use the tool. For
+Claude Code:
+
+```sh
+mkdir -p ~/.claude/skills
+cp -R skills/agent-keyring ~/.claude/skills/
+```
+
+The skill uses the open [Agent Skills](https://agentskills.io) format. For another tool that supports it, copy the folder
+`skills/agent-keyring` to the place where that tool looks for skills. For a tool without skills, see
+[Tell your agent about it](#3-tell-your-agent-about-it).
+
 Then go on with [First use](#first-use).
 
 **To update**, run this in the folder with the code. The saved accounts stay.
@@ -64,6 +76,7 @@ agent-keyring lock
 git pull
 scripts/build.sh
 sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
+cp -R skills/agent-keyring ~/.claude/skills/     # if you use the skill
 ```
 
 **To uninstall**, run `agent-keyring lock` and then `sudo rm /usr/local/bin/agent-keyring`. The saved accounts are in
@@ -132,7 +145,8 @@ in which you are signed in with your own accounts. If you use another port than 
 
 ### 3. Tell your agent about it
 
-Paste this into the agent's instructions, for example into `CLAUDE.md` or `AGENTS.md`:
+If you installed the skill, there is nothing to do: the agent uses it when it has to sign in. If your tool does not support skills, paste
+this into the agent's instructions, for example into `AGENTS.md`:
 
 ```text
 To sign in to a website with a test account, use `agent-keyring` (see `agent-keyring --help`).
