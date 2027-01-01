@@ -113,12 +113,12 @@ tests. If you find a new attack, first write a test that shows it, then fix it.
 ## What must be tested by hand
 
 The tests cannot do these things, because they need a person, the real Secure Enclave, or a real lock. Check them after a change to
-`SecureEnclaveKeys`, `SystemEvents`, `SessionProcess` or `Hardening`, with the installed program and a made-up account:
+`SecureEnclaveKeys`, `SystemEvents`, `SessionProcess`, `ApprovalPrompt` or `Hardening`, with the installed program and a made-up account:
 
 1. `agent-keyring doctor` shows only `ok`.
 2. `add` asks for approval, and the account appears in `list`. Try it once with the fingerprint and once with the Mac password.
-3. `request` shows the right program and time in the prompt, and the reason in its own paragraph. After the approval, `status` says that it
-   is unlocked.
+3. `request` shows the right program and time in the prompt, and the reason in its own paragraph. Look at it with the fingerprint and with
+   the Mac password. After the approval, `status` says that it is unlocked.
 4. Press **Refuse**. The next `request` must wait.
 5. Do not answer. After one minute the prompt closes, and the result is `no_answer`.
 6. Unlock it, then lock the screen. After you come back, `status` says `Locked.` and `log` says why.
