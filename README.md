@@ -38,12 +38,13 @@ Software Update.
 swift --version
 ```
 
-**2. Get the code and build it.** This takes about a minute. There are no other packages to download.
+**2. Get the code and build it.** This makes and signs the program `dist/agent-keyring`, and takes about a minute. There are no other
+packages to download.
 
 ```sh
 git clone https://github.com/jmcada2503/agent-keyring.git
 cd agent-keyring
-scripts/build.sh    # builds and signs dist/agent-keyring
+scripts/build.sh
 ```
 
 Stay in this folder for the next steps.
@@ -59,24 +60,31 @@ Why root: an agent runs as your macOS user. If the program belonged to you, any 
 that belongs to root can be replaced only by an administrator. For the same reason, the first command makes the folder
 `/usr/local/bin` belong to root. If you still use an old Homebrew for Intel Macs, it can then no longer write there without `sudo`.
 
-**4. Check it:**
+**4. Check it.** The first command must show the same checksum twice. In the answer of the second one, every line must start with `ok`.
 
 ```sh
-shasum -a 256 dist/agent-keyring /usr/local/bin/agent-keyring     # both lines must show the same checksum
-agent-keyring doctor                                              # every line must start with "ok"
+shasum -a 256 dist/agent-keyring /usr/local/bin/agent-keyring
+agent-keyring doctor
 ```
 
-**5. Teach your AI agent to use it.** This repository has a skill, a short text that tells an agent when and how to use the tool. For
-Claude Code:
+**5. Teach your AI agent to use it.** This repository has a skill, a short text that tells an agent when and how to use the tool.
+
+For Claude Code (if you set `CLAUDE_CONFIG_DIR`, use the `skills` folder in there instead):
 
 ```sh
 mkdir -p ~/.claude/skills
 cp -R skills/agent-keyring ~/.claude/skills/
 ```
 
-The skill uses the open [Agent Skills](https://agentskills.io) format. For another tool that supports it, copy the folder
-`skills/agent-keyring` to the place where that tool looks for skills. For a tool without skills, see
-[Tell your agent about it](#3-tell-your-agent-about-it).
+For Codex, Gemini CLI and GitHub Copilot CLI:
+
+```sh
+mkdir -p ~/.agents/skills
+cp -R skills/agent-keyring ~/.agents/skills/
+```
+
+Other tools that support the open [Agent Skills](https://agentskills.io) format may use another folder. For Codex, and for tools without
+skills, also do [step 3 of First use](#3-tell-your-agent-about-it).
 
 Then go on with [First use](#first-use).
 
@@ -87,18 +95,19 @@ agent-keyring lock
 git pull
 scripts/build.sh
 sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
-cp -R skills/agent-keyring ~/.claude/skills/     # if you use the skill
 ```
+
+If you use the skill, copy it again with the `cp` command from step 5.
 
 **To uninstall:**
 
 ```sh
 agent-keyring lock
 sudo rm /usr/local/bin/agent-keyring
-rm -r ~/.claude/skills/agent-keyring     # if you installed the skill
 ```
 
-The saved accounts stay in the folder `~/Library/Application Support/agent-keyring`. Delete it too if you do not need them any more.
+If you installed the skill, delete its copy: the folder `~/.claude/skills/agent-keyring` or `~/.agents/skills/agent-keyring`. The saved
+accounts stay in the folder `~/Library/Application Support/agent-keyring`. Delete it too if you do not need them any more.
 
 ## Example
 
@@ -165,12 +174,13 @@ in which you are signed in with your own accounts. If you use another port than 
 
 ### 3. Tell your agent about it
 
-If you installed the skill, there is nothing to do: the agent uses it when it has to sign in. If your tool does not support skills, paste
-this into the agent's instructions, for example into `AGENTS.md`:
+If you installed the skill, there is normally nothing to do: the agent uses it when it has to sign in. Codex is different: by default, its
+newer versions show the model only the names of skills, not when to use them. For Codex, and for tools without skills, paste this into the
+agent's instructions, for example into `AGENTS.md`:
 
 ```text
 To sign in to a website with a test account, use `agent-keyring` (see `agent-keyring --help`).
-Check `agent-keyring status --json`.
+Find the label of the account with `agent-keyring list --json`, and check `agent-keyring status --json`.
 If it is locked, run `agent-keyring request --reason "<what and where>" --json`.
 Then run `agent-keyring login "<label>" --port <port> --json`, and `agent-keyring lock` when you are done.
 Never ask me for a password or code, and never try to read one from a page.
@@ -185,7 +195,7 @@ wrote:
 
 ```text
 "agent-keyring" is trying to let agents sign in with ALL your saved test accounts for 60 minutes.
-Asked by: claude (in iTerm2)
+Asked by “claude (in iTerm2)”.
 
 The agent wrote:
 “Check the admin page on example.com”.
