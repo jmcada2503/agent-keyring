@@ -1,0 +1,3 @@
+import KeyringCore
+
+App.main()

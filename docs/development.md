@@ -1,0 +1,131 @@
+# Development
+
+## Building
+
+You need an Apple silicon Mac with macOS 15 or newer, and Apple's Command Line Tools with Swift 6 or newer. Xcode is not needed. There are no other
+packages to download.
+
+```sh
+scripts/build.sh
+```
+
+It makes the release build, signs it with the hardened runtime, checks the signature, and puts the program in `dist/agent-keyring`. The
+signature is "ad hoc": it needs no Apple account. To install the program, see the [README](../README.md#build-and-install).
+
+Do not install the plain result of `swift build`. It has no hardened runtime, so other programs could read its memory. `agent-keyring doctor`
+reports this.
+
+Format the code with `swift format`. The settings are in `.swift-format`.
+
+## Running the tests
+
+The tests need the Chromium of [Playwright](https://playwright.dev/). They take the newest version in `~/Library/Caches/ms-playwright`. To
+install it:
+
+```sh
+npx playwright install chromium
+```
+
+Without it, the test run crashes as soon as a test needs the browser.
+
+```sh
+scripts/test.sh                              # all tests, about half a minute after building
+scripts/test.sh --filter Locking             # one group
+scripts/test.sh --filter wrongCode           # one test
+```
+
+Extra arguments go to `swift test`. Use the script and not `swift test` alone: it tells Swift where the test library is when Xcode is
+not installed.
+
+| File in `Tests/KeyringTests` | What it tests |
+|---|---|
+| `CoreTests` | One-time codes, comparing sites, encryption and files, the hour, the pause after a refusal, the text of the prompt |
+| `CommandTests` | The commands, everything that locks, and odd messages on the socket |
+| `SignInTests` | Signing in on good, slow, broken and hostile pages |
+| `AttackTests` | Attacks by a program of the same macOS user |
+| `LeakTests` | That no secret is left anywhere |
+| `LeakSearchFinds` | That the leak search itself works: it must find secrets that were planted on purpose |
+| `WindowTests` | That the window never shows a saved secret |
+
+`Tool.swift` and `TestSite.swift` are helpers. To look at the account window without opening it, set `WINDOW_PICTURES` to a folder and run the
+`Window` tests. They save pictures there.
+
+The tests do not touch your saved accounts. Each test uses its own temporary folder.
+
+## The test-only program
+
+A test cannot give a fingerprint. So there is a second program, `agent-keyring-fake`. It uses the same code (`KeyringCore`), but three parts are
+replaced by those in `Sources/KeyringFakes`:
+
+- the key: a normal software key in place of the Secure Enclave;
+- the person: the answer to the prompt and the content of the account window come from a settings file;
+- the clock: a test can move it forward, or make it look as if the Mac slept.
+
+The test helper `Tool` starts it as a real process, with its own folder and settings file: `agent-keyring-fake --config <file> <command>`.
+
+**Never install `agent-keyring-fake`, and never save a real account with it.** It opens its accounts without a fingerprint, and its key lies
+in a normal file next to them. Anybody who can read the folder can read the accounts.
+
+The installed program is built without this code, and it has no setting that skips the fingerprint. A test checks that the names from the
+test code are not in it.
+
+## The test site and the test browser
+
+`TestSite` is a small web server inside the test process, on a free port of this Mac. It has made-up accounts and many versions of a sign-in page.
+The first part of the path chooses the version, for example:
+
+- `normal`: username and password first, then a one-time code in the same place, with a form that JavaScript takes over;
+- `classic`: a plain HTML form without JavaScript;
+- `late`: the page is visible before its scripts are ready;
+- `getform`, `othersite`: a form that would put the password in the address, or send it to another site;
+- `leaves`, `swaps`, `rewrites`: a page that moves away, changes the field, or changes the text during typing.
+
+The site counts attempts and keeps every request. So a test can check not only the answer of the tool, but also that the site got the password
+once, or never.
+
+`TestBrowser` starts its own Chromium without a window, with an empty temporary profile and a free port. It never uses the browser on port
+9333. It ends together with the tests.
+
+To test a new kind of page, add a version to `TestSite.swift` and its name to the list of a test in `SignInTests.swift`.
+
+## The leak test
+
+`nothingLeaks` runs every command and nearly every way it can end, with known fake secrets. Then it searches for these secrets in:
+
+- everything that the commands printed, and the raw answers of the background process;
+- every file in the tool's folder, with file names, at several moments;
+- new temporary files;
+- the arguments and environment variables of the background process;
+- the system log of macOS.
+
+It finds a secret as plain text, and also in hex, base64 and URL-encoded form. It also checks that no text of a web page
+comes out. The tests in `LeakSearch.swift` hide secrets on purpose, to show that the search can find them.
+
+The test fails if it cannot read the system log. It also fails if the tool uses `NSLog`, because macOS hides that text from the test.
+
+If you add a command or a result, add it to the leak test too.
+
+## The attack tests
+
+Each attack in `AttackTests` worked at some time, and was then fixed. Examples: moving the socket so that `lock` finds nothing, pausing the process while
+the screen locks, closing the tab to get more password tries, a form that hides its real address, and a reason that ends its own quotation. Keep these
+tests. If you find a new attack, first write a test that shows it, then fix it.
+
+## What must be tested by hand
+
+The tests cannot do these things, because they need a finger, the real Secure Enclave, or a real lock. Check them after a change to
+`SecureEnclaveKeys`, `SystemEvents`, `SessionProcess` or `Hardening`, with the installed program and a made-up account:
+
+1. `agent-keyring doctor` shows only `ok`.
+2. `add` asks for the fingerprint, and the account appears in `list`.
+3. `request` shows the right program, reason and time in the prompt. After the fingerprint, `status` says that it is unlocked.
+4. Press **Refuse**. The next `request` must wait.
+5. Do not answer. After one minute the prompt closes, and the result is `no_answer`.
+6. Unlock it, then lock the screen. After you come back, `status` says `Locked.` and `log` says why.
+7. The same with real sleep, with a switch to another macOS user, and with a log out.
+8. `login` works in a normal Chrome window. The tests use a browser without a window.
+
+Adding or removing a fingerprint makes all saved accounts unusable for ever. Test that only on a Mac where this does not matter.
+
+The automatic tests only imitate these events. They send a test message in place of the screen lock, move the clock in place of sleep, and
+send the signals of a log out.
