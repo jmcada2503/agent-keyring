@@ -4,7 +4,7 @@
 giving them the username, the password or the one-time code.
 
 Without it, you would have to paste a password into the chat, or sign in by hand each time. With it, you save an account once. When an
-agent needs it, you approve with your fingerprint. The tool then types the username, password and code into the page itself. The agent
+agent needs it, you approve with your fingerprint or your Mac password. The tool then types the username, password and code into the page itself. The agent
 learns only whether it worked, and the address of the page.
 
 The accounts are stored only on this Mac. They are encrypted with a key in the Secure Enclave, a separate part of Apple's chip that never
@@ -12,6 +12,62 @@ gives the key out.
 
 > **Test accounts only.** Never save a personal account, a customer's account or a production password.
 > The section [What this protects against, and what it doesn't](#what-this-protects-against-and-what-it-doesnt) says why.
+
+## Install
+
+You need:
+
+- a Mac with Apple silicon and macOS 15 or newer. Touch ID is optional: you can also approve with your Mac password;
+- an administrator password, to install it;
+- Apple's Command Line Tools with Swift 6 or newer. They also contain `git`. Xcode is not needed;
+- a Chromium browser, such as Google Chrome.
+
+**1. Get the Command Line Tools**, if you do not have them yet:
+
+```sh
+xcode-select --install
+swift --version     # must say 6.0 or higher
+```
+
+**2. Get the code and build it.** There are no other packages to download.
+
+```sh
+git clone https://github.com/jmcada2503/agent-keyring.git
+cd agent-keyring
+scripts/build.sh    # builds and signs dist/agent-keyring, and prints its checksum
+```
+
+**3. Install it as root:**
+
+```sh
+sudo install -d -o root -g wheel -m 755 /usr/local/bin
+sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
+```
+
+Why root: an agent runs as your macOS user. If the program belonged to you, any agent could replace it with a changed copy. A program
+that belongs to root can be replaced only by an administrator. For the same reason, the first command makes the folder
+`/usr/local/bin` belong to root.
+
+**4. Check it:**
+
+```sh
+shasum -a 256 /usr/local/bin/agent-keyring     # must be the checksum that build.sh printed
+agent-keyring doctor                           # every line should start with "ok"
+```
+
+Then go on with [First use](#first-use).
+
+**To update**, run this in the folder with the code. The saved accounts stay.
+
+```sh
+agent-keyring lock
+git pull
+scripts/build.sh
+sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
+```
+
+**To uninstall**, run `agent-keyring lock` and then `sudo rm /usr/local/bin/agent-keyring`. The saved accounts are in
+`~/Library/Application Support/agent-keyring`. Delete that folder too if you do not need them any more.
 
 ## Example
 
@@ -31,37 +87,7 @@ $ agent-keyring lock
 Locked.
 ```
 
-The second command waits until you put your finger on Touch ID.
-
-## Requirements
-
-- A Mac with Apple silicon and Touch ID, with at least one fingerprint set up. There is no password fallback.
-- macOS 15 or newer.
-- To build it: Apple's Command Line Tools with Swift 6 or newer (`xcode-select --install`). Xcode is not needed.
-- A Chromium browser, such as Google Chrome, that was started with `--remote-debugging-port`.
-
-## Build and install
-
-```sh
-scripts/build.sh         # builds and signs dist/agent-keyring, and prints its checksum
-```
-
-Then install it as root:
-
-```sh
-sudo install -d -o root -g wheel -m 755 /usr/local/bin
-sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
-shasum -a 256 /usr/local/bin/agent-keyring     # must be the checksum that build.sh printed
-agent-keyring doctor
-```
-
-Why root: an agent runs as your macOS user. If the program belonged to you, any agent could replace it with a changed copy. A program
-that belongs to root can be replaced only by an administrator. For the same reason, the first command makes the folder
-`/usr/local/bin` belong to root.
-
-`doctor` checks the setup without unlocking anything. Every line should start with `ok`.
-
-To update, run `agent-keyring lock`, then build and install again. The saved accounts stay.
+The second command waits until you approve with Touch ID or your Mac password.
 
 ## First use
 
@@ -73,7 +99,7 @@ Run this yourself, in a terminal:
 agent-keyring add
 ```
 
-A window opens. Fill in:
+A form opens in the terminal. Move with Enter and the arrow keys. The password and the setup key are shown only as dots. Fill in:
 
 | Field | What to enter |
 |---|---|
@@ -83,7 +109,7 @@ A window opens. Fill in:
 | Authenticator setup key | Only if the site asks for a code from an authenticator app. See below. |
 | Code field (optional) | Leave it empty. You need it only if sign-in fails with `no_code_step`. |
 
-Press **Save with fingerprint** and use Touch ID.
+Choose **Save** and press Enter. Then approve with Touch ID or your Mac password. Esc cancels.
 
 **The sign-in page must be the page that shows the username and password fields.** Another page of the same site, such as the home page
 `https://example.com/`, does not work, even if it has a "Sign in" link. The tool does not follow links. It then fails with `no_form`. To
@@ -119,13 +145,14 @@ If I refuse, do not ask again unless I tell you to.
 
 ## How approval works
 
-When an agent runs `request`, macOS asks for your fingerprint. The prompt says which program asks, for how long, and the reason that the
+When an agent runs `request`, macOS asks for your fingerprint. You can always choose to enter your Mac password there instead. It is the
+normal password of your Mac, and the window belongs to macOS: the tool never sees that password. The prompt says which program asks, for how long, and the reason that the
 agent wrote:
 
 > "agent-keyring" is trying to let claude (in iTerm2) sign in with ALL your saved test accounts for 60 minutes. The agent wrote: “Check the
 > admin page on example.com”
 
-- **One fingerprint opens all saved accounts**, for up to 60 minutes. An agent can ask for less with `--minutes`.
+- **One approval opens all saved accounts**, for up to 60 minutes. An agent can ask for less with `--minutes`.
 - Using the tool, or asking again, does not make the time longer.
 - To refuse, press **Refuse**. The prompt closes by itself after one minute. After a refusal, or if nobody answers, the next prompt must
   wait one minute.
@@ -137,7 +164,7 @@ It locks before the time is up when:
 - you log out, or another macOS user becomes active;
 - an account is added, changed or removed.
 
-`add`, `edit` and `remove` always ask for a fingerprint, also while the tool is unlocked.
+`add`, `edit` and `remove` always ask for approval, also while the tool is unlocked.
 
 ## Which pages it works on
 
@@ -156,29 +183,21 @@ another server-rendered React site with a very late script it could submit too e
 
 ## Commands
 
-| Command | What it does | Fingerprint |
+| Command | What it does | Needs your approval |
 |---|---|---|
 | `status` | Says whether it is unlocked, and how many minutes are left | no |
 | `request --reason "…" [--minutes 1-60]` | Asks you to unlock it | yes |
 | `list` | Shows the labels of the saved accounts, also while locked | no |
 | `login <label> [--port 9333]` | Signs in, in a browser that is already running | must be unlocked |
 | `lock` | Locks at once | no |
-| `add` | Opens the window to save an account | yes |
-| `edit <label>` | Opens the window to change an account. It never shows the saved password or setup key | yes |
+| `add` | Opens the form to save an account. Only in a terminal | yes |
+| `edit <label>` | Opens the form to change an account. Only in a terminal. It never shows the saved password or setup key | yes |
 | `remove <label>` | Deletes an account | yes |
 | `log` | Shows who unlocked it, and which account was used where | no |
 | `doctor` | Checks the setup | no |
 
 `status`, `request`, `list`, `login`, `lock` and `doctor` also take `--json`. `agent-keyring --help` lists the exit codes, and
 `agent-keyring <command> --help` explains one command. No command shows, copies or exports a password, a setup key or a code.
-
-## If you add or remove a fingerprint
-
-The key works only with the fingerprints that existed when it was made. If you add or remove one in macOS, **the saved accounts can
-never be opened again**. This is deliberate: otherwise somebody who knows your Mac password could add their own finger.
-
-`agent-keyring add` then explains this and offers to delete the old accounts and start again. You must save every account again, so
-keep the passwords and setup keys of your test accounts in your password manager.
 
 ## Troubleshooting
 
@@ -193,7 +212,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `locked` | 3 | Run `request` first. |
 | `refused`, `no_answer` | 4 | You refused, or nobody answered within a minute. After `refused`, the agent must not ask again unless you say so. |
 | `wait_after_refusal` | 5 | Wait as many seconds as `seconds_to_wait` says. |
-| `prompt_open` | 5 | Another fingerprint prompt is open. Answer it first. |
+| `prompt_open` | 5 | Another approval prompt is open. Answer it first. |
 | `rejected_password` | 6 | The site showed an error. Check the username and password by hand, then run `edit`. The site may also have locked the account. |
 | `rejected_code` | 6 | The site did not accept the code. Check the setup key, and that the clock of the Mac is right. |
 | `too_many_failures` | 7 | Two sign-ins in a row failed, so this account is blocked, to stop the site from locking it. Solve the problem, then `lock` and `request` again. |
@@ -208,9 +227,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `unclear` | 8 | Everything was sent, but the page showed no clear result in time. Look at the page before you try again. |
 | `browser_unreachable` | 9 | No browser answered on that port. Start it with `--remote-debugging-port`, or correct `--port`. |
 | `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
-| `fingerprint_unavailable` | 11 | Touch ID cannot be used now. Is the lid closed, or the screen locked? |
-| `fingerprint_locked_out` | 11 | Too many wrong tries. Lock the screen, unlock it with your macOS password, and try again. |
-| `fingerprints_changed` | 11 | See [If you add or remove a fingerprint](#if-you-add-or-remove-a-fingerprint). |
+| `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
 | `damaged_account` | 11 | An account file was changed or is damaged, so none is opened. `edit <label>` fails with the same message for the damaged one. Delete it with `remove <label>`. If that fails too, `add` offers to start again. |
 
 `log` shows what happened before, and `doctor` finds problems with the setup.
@@ -219,7 +236,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 
 **It does**
 - keep passwords, setup keys and codes out of the agent's conversation, output, logs, files, clipboard and command arguments;
-- limit when they can be used: only after your fingerprint, for at most an hour;
+- limit when they can be used: only after your approval, for at most an hour;
 - type them only on the exact site saved with the account (scheme, host and port), only in the main page and not in a frame, the
   password only in a password field, and the code only in a one-time-code field or the field you chose;
 - refuse forms that would put the password in the address or send it to another site;
@@ -229,9 +246,14 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 - **protect a secret from an agent that controls the same browser.** Such an agent could read the password field in the moment
   between typing and submitting, change the page, or watch the network traffic. A program could also pretend to be the browser on
   that port. Typing and submitting in one step makes the moment short, but cannot remove it. This is why it is for test accounts only.
+- **stop somebody who knows your Mac password.** They can open the accounts, as you can. A program can also imitate the password window of
+  macOS to learn that password, so if you have Touch ID, prefer it.
+- **hide what you type in `add` and `edit` from the terminal.** macOS hides the password from apps that record the keyboard, but the
+  terminal app itself receives it. A program of your user that is made for this can also read from your terminal. So use a normal
+  terminal window that you opened yourself, and not one that an agent started.
 - **tell agents apart during the hour.** Any program that runs as your user can then ask it to sign in with any saved account.
 - **stop a fake prompt.** Installing as root stops a program from replacing this tool. It does **not** stop a program from showing its
-  own fingerprint prompt, with the same words, and using the key file with it. If you approve that, it can read every saved account.
+  own approval prompt, with the same words, and using the key file with it. If you approve that, it can read every saved account.
   Only a paid Apple signing identity could tie the key to this tool. So approve only when you expect a request, and refuse the rest.
   The program name in the prompt is a hint: a program can choose its own file name. The reason is written by the agent.
 - **stop deletion.** A program that runs as your user can delete the saved accounts, stop the background process, or change the log
@@ -251,7 +273,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
   fooled this way: it looks for the process itself.
 - **hide where you use it.** While it is locked, any program that runs as your user can still read the labels, and the log with the
   addresses of the sites, the program names and the reasons.
-- **clean your clipboard.** The tool never uses the clipboard. If you copy a password to paste it into the window, macOS keeps that copy.
+- **clean your clipboard.** The tool never uses the clipboard. If you copy a password to paste it into the form, macOS keeps that copy.
 - **protect the site's session.** After signing in, the browser is signed in, and whoever controls the browser can use it.
 
 ## More

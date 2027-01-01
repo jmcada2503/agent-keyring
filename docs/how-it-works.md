@@ -8,7 +8,7 @@ this way. For what the tool can and cannot protect, see the [README](../README.m
 There is one program with two roles:
 
 - **The command.** It starts, does one thing, prints the answer and ends. It never holds more than one account.
-- **The background process.** `request` starts it from the same program file. It asks for the fingerprint, keeps the accounts in memory for
+- **The background process.** `request` starts it from the same program file. It asks for your approval, keeps the accounts in memory for
   the hour, and does the sign-ins. When it locks, it ends.
 
 They talk through a Unix socket in the tool's private folder. The background process accepts only the same macOS user. It understands three
@@ -22,7 +22,7 @@ messages: `status`, `request` and `login`. No answer has a place for a password,
 | Files | Job |
 |---|---|
 | `App`, `AccountCommands`, `Output`, `Help`, `Errors`, `Doctor` | The commands, printing, all texts, result codes and exit codes, the setup check |
-| `AccountWindow` | The window where a person types an account |
+| `AccountForm`, `TerminalForm` | The form in the terminal where a person types an account |
 | `SessionProcess`, `Socket` | The background process and its messages |
 | `Session` | The unlocked hour and the failure limit |
 | `FingerprintPrompt` | The text of the prompt, one prompt at a time, and the pause after a refusal |
@@ -41,7 +41,6 @@ They are in `~/Library/Application Support/agent-keyring/`. Only your macOS user
 |---|---|
 | `accounts/<id>.json` | One account. The label is readable, the rest is encrypted. |
 | `key` | The Secure Enclave key, in a form that only the Enclave of this Mac can use |
-| `fingerprints` | A value from macOS that changes when a fingerprint is added or removed. Used only to explain the problem. |
 | `log`, `log.old` | Requests, sign-ins, locks and account changes. Site addresses and labels are readable here. No secrets and no usernames. |
 | `used-codes` | For each label, the time step of the last one-time code. Not the code. |
 | `refusals` | When the last prompt was refused or not answered |
@@ -58,7 +57,7 @@ sequenceDiagram
     A->>C: request with a reason
     C->>B: start it, if it is not running
     C->>B: request
-    B->>M: ask for the fingerprint
+    B->>M: ask for a fingerprint or the Mac password
     M-->>B: approved, the key can be used
     B->>B: decrypt all accounts, start the hour
     B-->>C: unlocked, minutes left
@@ -70,10 +69,10 @@ sequenceDiagram
    a name such as `claude (in iTerm2)`. A program can choose its own file name, so this is only a hint.
 3. It cleans the reason: no control characters, no invisible characters, no double quotation marks, and at most 120 characters. So the reason
    cannot look like a part of the prompt itself.
-4. It refuses if a prompt is already open, if the pause after a refusal is not over, or if the saved key works without a fingerprint. Such
+4. It refuses if a prompt is already open, if the pause after a refusal is not over, or if the saved key works without an approval. Such
    a key can only come from another program.
 5. macOS shows the prompt for up to one minute. Unlocking the Mac a moment ago does not count as an approval.
-6. After the fingerprint, it decrypts all accounts. If one is damaged, it opens none. Then it gives the approval back, so that it cannot use
+6. After the approval, it decrypts all accounts. If one is damaged, it opens none. Then it gives the approval back, so that it cannot use
    the key again.
 7. If the request fails, the background process ends. Only if another prompt is still open, it stays.
 
@@ -116,12 +115,13 @@ fragment, because these can hold tokens. Error texts from the browser are droppe
 ## Encryption
 
 - The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the Mac is
-  unlocked, only on this Mac, and only after a fingerprint from the set that existed when the key was made.
+  unlocked, only on this Mac, and only after a fingerprint or
+  the Mac password (`userPresence`).
 - Each time an account is saved, the tool makes a new, temporary P-256 key. Two shared secrets are calculated: one from the temporary key and
   the Enclave key, and one from the Enclave key with itself. HKDF-SHA256 makes one key from both, and AES-256-GCM encrypts the account with
   it.
 - The first secret makes the encryption key different for each save. The second one can be calculated only with the Enclave's private half,
-  so also **saving** needs a fingerprint. Without it, a program that knows the public half could write an account file that this tool accepts.
+  so also **saving** needs an approval. Without it, a program that knows the public half could write an account file that this tool accepts.
 - The label and the ID are part of what is checked. If somebody changes a label, or swaps the content of two files, the file is refused.
 - An old but unchanged file is still valid. This is why a removed account can be put back.
 
@@ -163,14 +163,19 @@ A background process that was never unlocked ends after about two minutes.
 
 ## Why it was made this way
 
-**Why a fingerprint and no password fallback?** A program can imitate a password window, and somebody else may know your Mac password. The key
-is also tied to the present set of fingerprints, so nobody can add a finger and then open the accounts.
+**Why a fingerprint or the Mac password?** So that it works on Macs without Touch ID, with a closed lid, and after you change your fingerprints.
+The price is that anybody who knows the Mac password can open the accounts. macOS asks for it in its own window, and the tool never sees it.
 
-**Why not the macOS keychain?** The part of the keychain that can demand a fingerprint for each item is open only to programs with a signing
+**Why a form in the terminal?** The person is already there. It opens only in a real terminal, which agents normally do not have. An agent that
+makes its own terminal could fill it in, so whoever changes the site or the code field of an account must enter its secrets again. While a
+secret is typed, secure keyboard entry of macOS is on, as in every password field. The form uses the terminal's second screen, so nothing of
+it stays in the scrollback.
+
+**Why not the macOS keychain?** The part of the keychain that can demand an approval for each item is open only to programs with a signing
 identity from Apple, and this tool is built on your own Mac without one. The older kind of keychain is protected by your login password and is
 normally open while you are logged in. The tool therefore uses the Secure Enclave directly and keeps its own encrypted files.
 
-**Why a background process?** Something must hold the accounts between two commands. The other choices are a fingerprint for each sign-in, or
+**Why a background process?** Something must hold the accounts between two commands. The other choices are an approval for each sign-in, or
 readable secrets on disk. The process ends when it locks, because ending is the only sure way to get rid of every copy in memory.
 
 **Why does one approval cover all accounts?** The tool cannot tell two agents of the same macOS user apart. An approval for one account or one

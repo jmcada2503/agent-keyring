@@ -4,13 +4,13 @@ enum Help {
 
         For agents, in this order:
           agent-keyring status --json                      Is it unlocked?
-          agent-keyring request --reason "…" --json        If locked: asks the person for a fingerprint. Waits up to a minute.
+          agent-keyring request --reason "…" --json        If locked: asks the person to approve. Waits up to a minute.
           agent-keyring list --json                        Which accounts are there?
           agent-keyring login "<label>" --port 9333 --json Signs in, in a browser that is already running
           agent-keyring lock                               Locks again. Do this when you no longer need it.
 
         For the person:
-          add, edit <label>, remove <label>                Manage the test accounts (needs a fingerprint)
+          add, edit <label>, remove <label>                Manage the test accounts (needs approval)
           log                                              Who unlocked it, and what was used where
           doctor                                           Checks the setup
 
@@ -40,23 +40,24 @@ enum Help {
     static let commands: [String: String] = [
         "add": """
         agent-keyring add
-        Opens a window where the person saves a test account: a label, the sign-in page, the username, the password and the
-        authenticator setup key. Needs a fingerprint. Test accounts only. Agents cannot fill in this window.
+        Opens a form in the terminal where the person saves a test account: a label, the sign-in page, the username, the
+        password and the authenticator setup key. Needs approval. Test accounts only. Agents must not run this.
         """,
         "edit": """
         agent-keyring edit <label>
-        Opens a window to change a saved account. Needs a fingerprint. It never shows the saved password or setup key; leave
-        them empty to keep them. Moving the account to another site needs both again.
+        Opens a form in the terminal to change a saved account. Needs approval. It never shows the saved password or setup key; leave
+        them empty to keep them. Moving the account to another site needs both again. Agents must not run this.
         """,
-        "remove": "agent-keyring remove <label>\nDeletes a saved account. Needs a fingerprint.",
+        "remove": "agent-keyring remove <label>\nDeletes a saved account. Needs approval.",
         "list":
             "agent-keyring list [--json]\nShows the labels of the saved accounts, and nothing else. Works while locked.\nJSON: {\"ok\":true,\"labels\":[\"…\"]}",
         "status":
             "agent-keyring status [--json]\nSays whether the tool is unlocked and how many minutes are left.\nJSON: {\"ok\":true,\"unlocked\":true,\"minutes_left\":42}",
         "request": """
         agent-keyring request --reason "why you need to sign in" [--minutes 1-60] [--json]
-        Asks the person for a fingerprint, and waits up to a minute for it. Then all accounts can be used for 60 minutes, or for
-        fewer if you ask for fewer. The person sees your reason, so say in one short sentence what you will do and where.
+        Asks the person to approve with a fingerprint or the Mac password, and waits up to a minute. Then all accounts can be
+        used for 60 minutes, or for fewer if you ask for fewer. The person sees your reason, so say in one short sentence what
+        you will do and where.
         If it is already unlocked, nothing changes and the time is not extended.
         After a refusal, or if nobody answers, the next request must wait ("seconds_to_wait").
         JSON: {"ok":true,"result":"unlocked","minutes_left":60}
@@ -76,6 +77,6 @@ enum Help {
         "log":
             "agent-keyring log\nShows when the tool was unlocked and by which program, and which account was used where, with the result. No secrets.",
         "doctor":
-            "agent-keyring doctor [--json]\nChecks Touch ID, the key, the folder and how the program is installed, without unlocking.",
+            "agent-keyring doctor [--json]\nChecks Touch ID or the Mac password, the key, the folder and how the program is installed, without unlocking.",
     ]
 }

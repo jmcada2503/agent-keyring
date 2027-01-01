@@ -10,7 +10,7 @@ scripts/build.sh
 ```
 
 It makes the release build, signs it with the hardened runtime, checks the signature, and puts the program in `dist/agent-keyring`. The
-signature is "ad hoc": it needs no Apple account. To install the program, see the [README](../README.md#build-and-install).
+signature is "ad hoc": it needs no Apple account. To install the program, see the [README](../README.md#install).
 
 Do not install the plain result of `swift build`. It has no hardened runtime, so other programs could read its memory. `agent-keyring doctor`
 reports this.
@@ -45,28 +45,27 @@ not installed.
 | `AttackTests` | Attacks by a program of the same macOS user |
 | `LeakTests` | That no secret is left anywhere |
 | `LeakSearchFinds` | That the leak search itself works: it must find secrets that were planted on purpose |
-| `WindowTests` | That the window never shows a saved secret |
+| `TerminalTests` | The form for `add` and `edit`, in a terminal of its own, and that it never shows a secret |
 
-`Tool.swift` and `TestSite.swift` are helpers. To look at the account window without opening it, set `WINDOW_PICTURES` to a folder and run the
-`Window` tests. They save pictures there.
+`Tool.swift` and `TestSite.swift` are helpers.
 
 The tests do not touch your saved accounts. Each test uses its own temporary folder.
 
 ## The test-only program
 
-A test cannot give a fingerprint. So there is a second program, `agent-keyring-fake`. It uses the same code (`KeyringCore`), but three parts are
+A test cannot approve a prompt. So there is a second program, `agent-keyring-fake`. It uses the same code (`KeyringCore`), but three parts are
 replaced by those in `Sources/KeyringFakes`:
 
 - the key: a normal software key in place of the Secure Enclave;
-- the person: the answer to the prompt and the content of the account window come from a settings file;
+- the person: the answer to the prompt and what is typed into the form come from a settings file. `TerminalTests` use the real form;
 - the clock: a test can move it forward, or make it look as if the Mac slept.
 
 The test helper `Tool` starts it as a real process, with its own folder and settings file: `agent-keyring-fake --config <file> <command>`.
 
-**Never install `agent-keyring-fake`, and never save a real account with it.** It opens its accounts without a fingerprint, and its key lies
+**Never install `agent-keyring-fake`, and never save a real account with it.** It opens its accounts without an approval, and its key lies
 in a normal file next to them. Anybody who can read the folder can read the accounts.
 
-The installed program is built without this code, and it has no setting that skips the fingerprint. A test checks that the names from the
+The installed program is built without this code, and it has no setting that skips the approval. A test checks that the names from the
 test code are not in it.
 
 ## The test site and the test browser
@@ -113,19 +112,17 @@ tests. If you find a new attack, first write a test that shows it, then fix it.
 
 ## What must be tested by hand
 
-The tests cannot do these things, because they need a finger, the real Secure Enclave, or a real lock. Check them after a change to
+The tests cannot do these things, because they need a person, the real Secure Enclave, or a real lock. Check them after a change to
 `SecureEnclaveKeys`, `SystemEvents`, `SessionProcess` or `Hardening`, with the installed program and a made-up account:
 
 1. `agent-keyring doctor` shows only `ok`.
-2. `add` asks for the fingerprint, and the account appears in `list`.
-3. `request` shows the right program, reason and time in the prompt. After the fingerprint, `status` says that it is unlocked.
+2. `add` asks for approval, and the account appears in `list`. Try it once with the fingerprint and once with the Mac password.
+3. `request` shows the right program, reason and time in the prompt. After the approval, `status` says that it is unlocked.
 4. Press **Refuse**. The next `request` must wait.
 5. Do not answer. After one minute the prompt closes, and the result is `no_answer`.
 6. Unlock it, then lock the screen. After you come back, `status` says `Locked.` and `log` says why.
 7. The same with real sleep, with a switch to another macOS user, and with a log out.
 8. `login` works in a normal Chrome window. The tests use a browser without a window.
-
-Adding or removing a fingerprint makes all saved accounts unusable for ever. Test that only on a Mac where this does not matter.
 
 The automatic tests only imitate these events. They send a test message in place of the screen lock, move the clock in place of sleep, and
 send the signals of a log out.
