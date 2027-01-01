@@ -57,7 +57,8 @@ final class TerminalForm: AccountForm {
     }
 
     func confirmStartAgain(_ explanation: String) -> Bool {
-        print("\(explanation)\n\nType “delete” to delete the saved accounts and start again, or press Enter to cancel: ", terminator: "")
+        print("\(explanation)\n")
+        print("Type “delete” to delete the saved accounts and start again, or press Enter to cancel: ", terminator: "")
         fflush(stdout)
         return readLine() == "delete"
     }
@@ -110,7 +111,8 @@ final class TerminalForm: AccountForm {
         var size = winsize()
         _ = ioctl(terminal, UInt(TIOCGWINSZ), &size)
         let room = max(Int(size.ws_col), 60) - 30
-        let bold = "\u{1b}[1m", dim = "\u{1b}[2m", selected = "\u{1b}[7m", plain = "\u{1b}[0m", rememberCursor = "\u{1b}7"
+        let (bold, dim, selected, plain) = ("\u{1b}[1m", "\u{1b}[2m", "\u{1b}[7m", "\u{1b}[0m")
+        let rememberCursor = "\u{1b}7"
 
         var lines = ["\(bold)Agent Keyring: \(title)\(plain)", ""] + Self.warning + [""]
         for (i, field) in fields.enumerated() {
@@ -123,7 +125,8 @@ final class TerminalForm: AccountForm {
         lines += [dim + (row < fields.count ? fields[row].hint : "Press Enter to save.") + plain, ""]
         lines += [dim + "Enter or ↓: next   ↑: back   Ctrl-U: clear the field   Esc: cancel" + plain, ""]
         lines += Self.wrap(message, 76)
-        write("\u{1b}[H\u{1b}[2J" + lines.joined(separator: "\r\n") + "\u{1b}8")  // clear, draw, back to the remembered cursor
+        // Clear, draw, and go back to the remembered cursor.
+        write("\u{1b}[H\u{1b}[2J" + lines.joined(separator: "\r\n") + "\u{1b}8")
     }
 
     private static func wrap(_ text: String, _ width: Int) -> [String] {
