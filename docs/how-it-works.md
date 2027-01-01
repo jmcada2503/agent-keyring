@@ -115,9 +115,8 @@ fragment, because these can hold tokens. Error texts from the browser are droppe
 
 ## Encryption
 
-- The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the Mac is
-  unlocked, only on this Mac, and only after a fingerprint or
-  the Mac password (`userPresence`).
+- The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the
+  Mac is unlocked, only on this Mac, and only after a fingerprint or the Mac password (`userPresence`).
 - Each time an account is saved, the tool makes a new, temporary P-256 key. Two shared secrets are calculated: one from the temporary key and
   the Enclave key, and one from the Enclave key with itself. HKDF-SHA256 makes one key from both, and AES-256-GCM encrypts the account with
   it.
