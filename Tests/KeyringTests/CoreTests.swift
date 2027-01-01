@@ -231,7 +231,7 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         #expect(try vault.labels() == ["demo admin"])
     }
 
-    @Test func aPlantedKeyThatNeedsNoFingerprintIsRefused() throws {
+    @Test func aPlantedKeyThatNeedsNoApprovalIsRefused() throws {
         let keys = FakeKeys()
         let vault = Vault(folder: temporaryFolder(), keys: keys)
         try vault.start()
@@ -239,20 +239,24 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         #expect(throws: KeyringError.unprotectedKey) { try vault.unlock(reason: "x") }
     }
 
-    @Test func changedFingerprintsAreExplainedAndICanStartAgain() throws {
-        let keys = FakeKeys()
-        let vault = Vault(folder: temporaryFolder(), keys: keys)
+    @Test func aDamagedKeyIsExplainedAndICanStartAgain() throws {
+        let vault = Vault(folder: temporaryFolder(), keys: FakeKeys())
         try vault.start()
         try vault.save(sampleAccount(), with: vault.unlock(reason: "x"))
-        #expect(!vault.fingerprintsChanged())
-        keys.fingerprints = Data([9])
-        #expect(vault.fingerprintsChanged())
-        #expect(throws: KeyringError.fingerprintsChanged) { try vault.unlock(reason: "x") }
-        #expect(KeyringError.fingerprintsChanged.message.contains("add"))
+        #expect(vault.reasonToStartAgain() == nil)
+        try Data("?".utf8).write(to: vault.folder.appendingPathComponent("key"))
+        #expect(vault.reasonToStartAgain() == .damagedAccount)
+        #expect(throws: KeyringError.damagedAccount) { try vault.unlock(reason: "x") }
         try vault.startAgain()
         #expect(try vault.labels().isEmpty)
         try vault.save(sampleAccount(), with: vault.unlock(reason: "x"))
         #expect(try vault.labels().count == 1)
+    }
+
+    /// The real key of this Mac's Secure Enclave. It is not saved, and no prompt appears.
+    @Test(.enabled(if: SecureEnclaveKeys.isAvailable)) func theRealKeyNeedsAPerson() throws {
+        let keys = SecureEnclaveKeys()
+        #expect(try !keys.worksWithoutApproval(keys.createKey()))
     }
 
     @Test(arguments: ["", "   ", "a\nb", "a\u{1b}[2J", String(repeating: "x", count: 81), "a\u{202e}b"])

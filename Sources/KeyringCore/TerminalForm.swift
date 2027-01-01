@@ -88,7 +88,7 @@ final class TerminalForm: AccountForm {
     }
 
     private func trySaving(_ save: (AccountDraft) throws -> Void) -> Bool {
-        message = "Saving. Use Touch ID if macOS asks for it."
+        message = "Saving. Approve it if macOS asks."
         draw()
         var tidy = draft
         for field in fields where !field.secret {

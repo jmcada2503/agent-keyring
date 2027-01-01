@@ -6,19 +6,17 @@ protocol KeyProvider {
     func createKey() throws -> Data
     func publicKey(of blob: Data) throws -> P256.KeyAgreement.PublicKey
     /// True if the key can be used with no person present. Such a key is never accepted.
-    func worksWithoutFingerprint(_ blob: Data) -> Bool
-    /// Changes when a fingerprint is added or removed.
-    func fingerprintSet() -> Data?
-    /// Asks for the fingerprint once. Throws a KeyringError if it is not given.
+    func worksWithoutApproval(_ blob: Data) -> Bool
+    /// Asks the person once. Throws a KeyringError if they do not approve.
     func unlock(_ blob: Data, reason: String) throws -> UnlockedKey
 }
 protocol UnlockedKey {
     func agree(with other: P256.KeyAgreement.PublicKey) throws -> SharedSecret
-    /// Gives the fingerprint approval back, so that this process cannot use the key again.
+    /// Gives the approval back, so that this process cannot use the key again.
     func close()
 }
 
-/// The key after a fingerprint, together with the proof that only the holder of the private half can compute.
+/// The key after an approval, together with the proof that only the holder of the private half can compute.
 struct OpenVault {
     let key: UnlockedKey, publicKey: P256.KeyAgreement.PublicKey, ownerProof: SharedSecret
     func close() { key.close() }
@@ -71,7 +69,6 @@ final class Vault {
     }
 
     private var keyFile: URL { folder.appendingPathComponent("key") }
-    private var fingerprintFile: URL { folder.appendingPathComponent("fingerprints") }
     private var accounts: URL { folder.appendingPathComponent("accounts") }
 
     func prepareFolders() throws {
@@ -83,47 +80,30 @@ final class Vault {
     /// Prepares the folder. With no saved accounts there is nothing to lose, so a new key replaces whatever lies there.
     func start() throws {
         try prepareFolders()
-        if try recordFiles().isEmpty { try makeKey() }
+        if try recordFiles().isEmpty { try PrivateFile.write(keys.createKey(), to: keyFile) }
     }
     /// Why the saved accounts can no longer be used, if that is so.
     func reasonToStartAgain() -> KeyringError? {
-        if fingerprintsChanged() { return .fingerprintsChanged }
-        guard let blob = try? keyBlob() else { return .damagedAccount }
-        if keys.worksWithoutFingerprint(blob) { return .unprotectedKey }
+        guard let blob = try? keyBlob(), (try? keys.publicKey(of: blob)) != nil else { return .damagedAccount }
+        if keys.worksWithoutApproval(blob) { return .unprotectedKey }
         return (try? labels()) == nil ? .damagedAccount : nil
     }
     /// Deletes accounts that can no longer be opened, and makes a new key.
     func startAgain() throws {
         try prepareFolders()
         for file in try recordFiles() where unlink(file.path) != 0 { throw KeyringError.storage }
-        try makeKey()
-    }
-    private func makeKey() throws {
         try PrivateFile.write(keys.createKey(), to: keyFile)
-        try PrivateFile.write(keys.fingerprintSet() ?? Data(), to: fingerprintFile)
-    }
-    /// Compares with what was noted when the key was made. Used only to explain; the Secure Enclave enforces the rule.
-    func fingerprintsChanged() -> Bool {
-        guard let before = try? PrivateFile.read(fingerprintFile), !before.isEmpty, let now = keys.fingerprintSet() else {
-            return false
-        }
-        return before != now
     }
 
     func unlock(reason: String) throws -> OpenVault {
         try prepareFolders()
         guard let blob = try? keyBlob() else { throw KeyringError.noAccounts }
-        guard !keys.worksWithoutFingerprint(blob) else { throw KeyringError.unprotectedKey }
+        guard !keys.worksWithoutApproval(blob) else { throw KeyringError.unprotectedKey }
         do {
             let publicKey = try keys.publicKey(of: blob)
             let key = try keys.unlock(blob, reason: reason)
             return OpenVault(key: key, publicKey: publicKey, ownerProof: try key.agree(with: publicKey))
-        } catch let error as KeyringError
-            where [.refused, .noAnswer, .fingerprintUnavailable, .fingerprintLockedOut].contains(error)
-        {
-            // With a changed fingerprint set, macOS can also say "not available"; the noted set tells the two apart.
-            throw error == .fingerprintUnavailable && fingerprintsChanged() ? KeyringError.fingerprintsChanged : error
-        } catch { throw fingerprintsChanged() ? KeyringError.fingerprintsChanged : KeyringError.damagedAccount }
+        } catch { throw error as? KeyringError ?? .damagedAccount }
     }
 
     func recordFiles() throws -> [URL] {

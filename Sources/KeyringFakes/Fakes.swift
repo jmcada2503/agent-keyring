@@ -6,16 +6,14 @@ import Foundation
 final class FakeKeys: KeyProvider {
     var answer: KeyringError?
     var delay = 0.0
-    var fingerprints = Data([1])
     var unprotected = false
     /// If set, `answer` and `delay` are read from this file for every prompt.
     var config: URL?
 
-    func createKey() throws -> Data { P256.KeyAgreement.PrivateKey().rawRepresentation + fingerprints }
-    private func key(_ blob: Data) throws -> P256.KeyAgreement.PrivateKey { try .init(rawRepresentation: blob.prefix(32)) }
+    func createKey() throws -> Data { P256.KeyAgreement.PrivateKey().rawRepresentation }
+    private func key(_ blob: Data) throws -> P256.KeyAgreement.PrivateKey { try .init(rawRepresentation: blob) }
     func publicKey(of blob: Data) throws -> P256.KeyAgreement.PublicKey { try key(blob).publicKey }
-    func worksWithoutFingerprint(_ blob: Data) -> Bool { unprotected }
-    func fingerprintSet() -> Data? { fingerprints }
+    func worksWithoutApproval(_ blob: Data) -> Bool { unprotected }
 
     func unlock(_ blob: Data, reason: String) throws -> UnlockedKey {
         if let config {
@@ -25,7 +23,6 @@ final class FakeKeys: KeyProvider {
         }
         Thread.sleep(forTimeInterval: delay)
         if let answer { throw answer }
-        guard blob.dropFirst(32) == fingerprints else { throw CocoaError(.featureUnsupported) }
         return Unlocked(key: try key(blob))
     }
 
@@ -53,10 +50,9 @@ final class FakeClock: SessionClock {
 /// What a test tells the test program to do. Read again each time it matters, so a test can change it while the program runs.
 struct FakeSettings: Codable {
     var folder: String
-    /// The result of the next fingerprint prompt: the code of an error, or nil for an approval.
+    /// The result of the next approval prompt: the code of an error, or nil for an approval.
     var answer: String?
     var promptSeconds = 0.0
-    var fingerprints: UInt8 = 1
     /// What the person enters in the form. Nil cancels it.
     var form: AccountDraft?
     /// Use the real form in the terminal instead.
@@ -74,7 +70,6 @@ struct FakeSettings: Codable {
     static func environment(config: URL) -> AppEnvironment {
         let settings = read(config)
         let keys = FakeKeys()
-        keys.fingerprints = Data([settings.fingerprints])
         keys.config = config
         var app = AppEnvironment(
             folder: URL(fileURLWithPath: settings.folder), keys: keys, form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),

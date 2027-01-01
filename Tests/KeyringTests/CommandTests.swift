@@ -62,13 +62,11 @@ import Testing
         #expect(results.filter { $0 == 5 }.count == 3, "\(results)")
     }
 
-    @Test func changedFingerprintsAreExplained() throws {
+    @Test func startingAgainDeletesTheAccountsOnlyIfThePersonSaysSo() throws {
         let tool = Tool()
         try tool.add("one")
-        tool.settings.fingerprints = 7
-        let r = try tool.run("request", "--reason", "x", "--json")
-        #expect(r.result == "fingerprints_changed")
-        #expect(r.code == 11)
+        try Data("?".utf8).write(to: tool.folder.appendingPathComponent("key"))
+        #expect(try tool.run("request", "--reason", "x", "--json").result == "damaged_account")
         tool.settings.form = .init(
             label: "two", signInURL: "https://example.com/", username: "u", password: "p", setupKey: "")
         tool.settings.startAgain = false

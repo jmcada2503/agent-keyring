@@ -85,7 +85,7 @@ enum SocketClient {
         let line = data + [10]
         _ = line.withUnsafeBytes { send(fd, $0.baseAddress!, $0.count, 0) }
     }
-    /// Waits for the answer however long the fingerprint prompt or the page takes. The other end closing counts as an answer.
+    /// Waits for the answer however long the approval prompt or the page takes. The other end closing counts as an answer.
     static func ask(_ request: Request, on fd: Int32) throws -> Reply {
         write(try JSONEncoder().encode(request), to: fd)
         guard let line = readLine(fd, limit: 10_000), let reply = try? JSONDecoder().decode(Reply.self, from: line) else {

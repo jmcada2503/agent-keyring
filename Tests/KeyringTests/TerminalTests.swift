@@ -125,7 +125,7 @@ private final class Typing: @unchecked Sendable {
         #expect(try tool.run("list").out == "")
     }
 
-    /// An agent normally runs commands without a terminal. It must not even cause a fingerprint prompt.
+    /// An agent normally runs commands without a terminal. It must not even cause an approval prompt.
     @Test func withoutATerminalNothingHappens() throws {
         let tool = Tool()
         try tool.add("one")
@@ -142,7 +142,7 @@ private final class Typing: @unchecked Sendable {
     @Test(arguments: [("yes", 4), ("delete", 0)]) func startingAgainNeedsTheWholeWord(_ word: String, _ code: Int32) throws {
         let tool = Tool()
         try tool.add("one")
-        tool.settings.fingerprints = 7
+        try Data("?".utf8).write(to: tool.folder.appendingPathComponent("key"))
         let typing = try Typing(tool, "add")
         typing.when("press Enter to cancel", press: word + "\n")
         if code == 0 { typing.when("Esc: cancel", press: "two\rhttps://example.com/\ru\rp\r\r\r\r") }

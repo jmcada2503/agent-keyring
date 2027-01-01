@@ -60,7 +60,7 @@ enum Help {
         If it is already unlocked, nothing changes and the time is not extended.
         After a refusal, or if nobody answers, the next request must wait ("seconds_to_wait").
         JSON: {"ok":true,"result":"unlocked","minutes_left":60}
-        Results: unlocked, already_unlocked, refused, no_answer, wait_after_refusal, prompt_open, no_accounts, fingerprint_unavailable, …
+        Results: unlocked, already_unlocked, refused, no_answer, wait_after_refusal, prompt_open, no_accounts, approval_unavailable, …
         """,
         "login": """
         agent-keyring login <label> [--port 9333] [--json]

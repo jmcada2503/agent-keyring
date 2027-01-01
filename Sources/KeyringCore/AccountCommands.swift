@@ -1,6 +1,6 @@
 import Foundation
 
-/// add, edit and remove. Each one needs a fingerprint, and locks the tool afterwards, so that the unlocked copy is never out of date.
+/// add, edit and remove. Each one needs an approval, and locks the tool afterwards, so that the unlocked copy is never out of date.
 extension App {
     private var refusals: RefusalLimit { RefusalLimit(file: app.file("refusals")) }
     private func prompt(_ what: String) throws -> OpenVault {
