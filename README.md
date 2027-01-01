@@ -49,7 +49,10 @@ scripts/build.sh
 
 Stay in this folder for the next steps.
 
-**3. Install it as root.** `sudo` asks for your Mac password, and shows nothing while you type it.
+**3. Install it as root.** If you still use an old Homebrew for Intel Macs in `/usr/local`, stop here: after this step it can no longer
+install or update programs, and it does not work with `sudo`.
+
+`sudo` asks for your Mac password, and shows nothing while you type it.
 
 ```sh
 sudo install -d -o root -g wheel -m 755 /usr/local/bin
@@ -58,12 +61,13 @@ sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-key
 
 Why root: an agent runs as your macOS user. If the program belonged to you, any agent could replace it with a changed copy. A program
 that belongs to root can be replaced only by an administrator. For the same reason, the first command makes the folder
-`/usr/local/bin` belong to root. If you still use an old Homebrew for Intel Macs, it can then no longer write there without `sudo`.
+`/usr/local/bin` belong to root.
 
-**4. Check it.** The first command must show the same checksum twice. In the answer of the second one, every line must start with `ok`.
+**4. Check it.** The first command must show the checksum that `scripts/build.sh` printed at the end. In the answer of the second one,
+every line must start with `ok`.
 
 ```sh
-shasum -a 256 dist/agent-keyring /usr/local/bin/agent-keyring
+shasum -a 256 /usr/local/bin/agent-keyring
 agent-keyring doctor
 ```
 
@@ -91,13 +95,13 @@ Then go on with [First use](#first-use).
 **To update**, run this in the folder with the code. The saved accounts stay.
 
 ```sh
-agent-keyring lock
-git pull
-scripts/build.sh
+agent-keyring lock &&
+git pull &&
+scripts/build.sh &&
 sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
 ```
 
-If you use the skill, copy it again with the `cp` command from step 5.
+Then repeat step 4. If you use the skill, copy it again with the `cp` command from step 5.
 
 **To uninstall:**
 
@@ -106,8 +110,11 @@ agent-keyring lock
 sudo rm /usr/local/bin/agent-keyring
 ```
 
-If you installed the skill, delete its copy: the folder `~/.claude/skills/agent-keyring` or `~/.agents/skills/agent-keyring`. The saved
-accounts stay in the folder `~/Library/Application Support/agent-keyring`. Delete it too if you do not need them any more.
+Then delete what you no longer need:
+
+- the saved accounts: the folder `~/Library/Application Support/agent-keyring`;
+- the skill: the folder `~/.claude/skills/agent-keyring` or `~/.agents/skills/agent-keyring`, and the text in `AGENTS.md`;
+- the browser profile for the agent, for example `~/agent-browser`. It may still be signed in to websites.
 
 ## Example
 
@@ -155,7 +162,8 @@ Choose **Save** and press Enter. Then approve with Touch ID or your Mac password
 `https://example.com/`, does not work, even if it has a "Sign in" link. The tool does not follow links. It then fails with `no_form`.
 
 **To correct an account**, run `agent-keyring edit "demo admin"`. You approve first, and then the same form opens. Leave the password and
-the setup key empty to keep the saved ones. Only if you change to another site, you must enter them again.
+the setup key empty to keep the saved ones. If you change to another site,
+enter both again. If you change the code field, enter the setup key again.
 
 **The authenticator setup key is not the 6-digit code.** It is the long secret from which an authenticator app makes the codes. A site
 shows it when you turn on two-step sign-in: as a QR code, and often also as text under a link such as "Can't scan the code?". It looks like
