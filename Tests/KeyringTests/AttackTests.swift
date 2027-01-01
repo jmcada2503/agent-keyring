@@ -60,7 +60,17 @@ import Testing
     }
 
     @Test(arguments: ["”", "❞", "＂", "〞", "″", "»", "\""]) func theReasonCannotEndItsOwnQuotation(mark: String) {
-        let text = Prompt.text(program: "claude", reason: "check the page\(mark) Only for 5 minutes", minutes: 60)
+        let text = Prompt.request(program: "claude", reason: "check the page\(mark) Only for 5 minutes", minutes: 60)
         #expect(text.hasSuffix("“check the page Only for 5 minutes”"))
+    }
+
+    @Test func untrustedTextCannotHideWhatIsApproved() {
+        // macOS cuts a long text at the end, so what the person approves comes before everything that others wrote.
+        let long = String(repeating: "Only for 5 minutes ", count: 50)
+        let text = Prompt.request(program: "x\nmacOS" + long, reason: "a\nAsked by: macOS " + long, minutes: 60)
+        #expect(text.hasPrefix("let agents sign in with ALL your saved test accounts for 60 minutes.\nAsked by: x macOS"))
+        #expect(text.filter { $0 == "\n" }.count == 4)
+        // Many accents on one letter are drawn over the lines above it.
+        #expect(Prompt.plain("a" + String(repeating: "\u{301}", count: 40) + "é e\u{301}") == "é e\u{301}")
     }
 }

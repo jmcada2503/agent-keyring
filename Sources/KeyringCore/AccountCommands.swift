@@ -4,7 +4,7 @@ import Foundation
 extension App {
     private var refusals: RefusalLimit { RefusalLimit(file: app.file("refusals")) }
     private func prompt(_ what: String) throws -> OpenVault {
-        try PromptGate.ask(app, vault, refusals, reason: "\(what). This was started by \(Program.describe(getppid()))")
+        try PromptGate.ask(app, vault, refusals, reason: Prompt.text(what, program: Program.describe(getppid())))
     }
     private func note(_ event: String, _ label: String?) {
         ActivityLog(file: app.file("log")).add(LogEntry(event: event, program: Program.describe(getppid()), label: label))

@@ -25,7 +25,7 @@ messages: `status`, `request` and `login`. No answer has a place for a password,
 | `AccountForm`, `TerminalForm` | The form in the terminal where a person types an account |
 | `SessionProcess`, `Socket` | The background process and its messages |
 | `Session` | The unlocked hour and the failure limit |
-| `FingerprintPrompt` | The text of the prompt, one prompt at a time, and the pause after a refusal |
+| `ApprovalPrompt` | The text of the prompt, one prompt at a time, and the pause after a refusal |
 | `SystemEvents` | Screen lock, sleep, log out, user switch |
 | `Vault`, `SecureEnclaveKeys`, `Account`, `SecretBytes`, `PrivateFile` | Encryption, the key, saved accounts, memory that is overwritten, safe file access |
 | `SignIn`, `PageScript`, `Browser`, `Origin`, `TOTP` | One sign-in: its steps, the code inside the page, the connection to the browser, comparing sites, one-time codes |
@@ -67,8 +67,9 @@ sequenceDiagram
 1. The command starts the background process with no environment variables, no open files and no terminal.
 2. The background process finds out who asked. It walks up from the process on the other end of the socket, and skips shells. The result is
    a name such as `claude (in iTerm2)`. A program can choose its own file name, so this is only a hint.
-3. It cleans the reason: no control characters, no invisible characters, no double quotation marks, and at most 120 characters. So the reason
-   cannot look like a part of the prompt itself.
+3. It cleans the reason: no control characters, no invisible characters, no double quotation marks, and at most 120 characters. In the
+   prompt, the reason comes last, in its own paragraph under "The agent wrote:". So it cannot look like a part of the prompt itself, and
+   cannot push the rest out of view.
 4. It refuses if a prompt is already open, if the pause after a refusal is not over, or if the saved key works without an approval. Such
    a key can only come from another program.
 5. macOS shows the prompt for up to one minute. Unlocking the Mac a moment ago does not count as an approval.

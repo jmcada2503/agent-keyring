@@ -117,7 +117,8 @@ The tests cannot do these things, because they need a person, the real Secure En
 
 1. `agent-keyring doctor` shows only `ok`.
 2. `add` asks for approval, and the account appears in `list`. Try it once with the fingerprint and once with the Mac password.
-3. `request` shows the right program, reason and time in the prompt. After the approval, `status` says that it is unlocked.
+3. `request` shows the right program and time in the prompt, and the reason in its own paragraph. After the approval, `status` says that it
+   is unlocked.
 4. Press **Refuse**. The next `request` must wait.
 5. Do not answer. After one minute the prompt closes, and the result is `no_answer`.
 6. Unlock it, then lock the screen. After you come back, `status` says `Locked.` and `log` says why.

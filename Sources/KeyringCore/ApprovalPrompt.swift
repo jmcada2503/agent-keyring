@@ -1,20 +1,27 @@
 import Foundation
 
-/// The text in the fingerprint prompt. Part of it was written by an agent.
+/// The text in the approval prompt. Part of it was written by an agent.
+/// macOS puts: "agent-keyring" is trying to … in front of it and a full stop after it, and cuts off the end of a very long
+/// text. So what the person approves comes first, and the agent's message last.
 enum Prompt {
-    /// macOS puts: "agent-keyring" is trying to … in front of this.
-    static func text(program: String, reason: String, minutes: Int) -> String {
+    static func request(program: String, reason: String, minutes: Int) -> String {
         let said = plain(reason)
-        return "let \(plain(program)) sign in with ALL your saved test accounts for \(minutes) minutes. "
-            + "The agent wrote: “\(said.isEmpty ? "no reason given" : said)”"
+        return text("let agents sign in with ALL your saved test accounts for \(minutes) minutes", program: program)
+            + "\n\nThe agent wrote:\n“\(said.isEmpty ? "no reason given" : said)”"
+    }
+    static func text(_ action: String, program: String) -> String {
+        "\(action).\nAsked by: \(plain(program))"
     }
     /// Keeps letters, digits, spaces and simple punctuation, so that no text can look like the end of a quotation.
+    /// Leaves out letters with a pile of accents, because those are drawn over the lines above.
     static func plain(_ text: String) -> String {
-        CleanText.clean(text, limit: 120).filter { $0.isLetter || $0.isNumber || " .,:;!?'’()/-_+&@#%=…".contains($0) }
+        CleanText.clean(text, limit: 120).filter {
+            ($0.isLetter || $0.isNumber || " .,:;!?'’()/-_+&@#%=…".contains($0)) && $0.unicodeScalars.count <= 4
+        }
     }
 }
 
-/// One fingerprint prompt at a time for this macOS user, with a pause after a refusal. Used by every command that asks.
+/// One approval prompt at a time for this macOS user, with a pause after a refusal. Used by every command that asks.
 enum PromptGate {
     static func ask(_ app: AppEnvironment, _ vault: Vault, _ refusals: RefusalLimit, reason: String) throws -> OpenVault {
         guard let turn = ProcessLock(app.file("prompt.lock")) else { throw KeyringError.promptOpen }

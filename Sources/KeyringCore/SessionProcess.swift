@@ -145,7 +145,7 @@ final class SessionProcess {
         var entry = LogEntry(event: "request", program: program, reason: reason)
         defer { log.add(entry) }
         do {
-            try askAndUnlock(minutes, Prompt.text(program: program, reason: reason, minutes: minutes))
+            try askAndUnlock(minutes, Prompt.request(program: program, reason: reason, minutes: minutes))
             entry.result = "unlocked for \(minutes) minutes"
             return Reply(ok: true, result: "unlocked", minutesLeft: session.minutesLeft)
         } catch {

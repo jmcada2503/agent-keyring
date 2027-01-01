@@ -367,15 +367,32 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
 }
 
 @Suite struct PromptText {
+    @Test func theAgentsMessageHasItsOwnParagraph() {
+        let text = Prompt.request(program: "claude (in iTerm2)", reason: "Check the admin page on example.com", minutes: 60)
+        #expect(
+            text == """
+                let agents sign in with ALL your saved test accounts for 60 minutes.
+                Asked by: claude (in iTerm2)
+
+                The agent wrote:
+                “Check the admin page on example.com”
+                """)
+    }
+    @Test func changingAnAccountSaysWhatAndWhoAsks() {
+        let text = Prompt.text("delete the test account “demo admin”", program: "claude (in iTerm2)")
+        #expect(text == "delete the test account “demo admin”.\nAsked by: claude (in iTerm2)")
+    }
     @Test func cleansWhatTheAgentWrote() {
-        let text = Prompt.text(
+        let text = Prompt.request(
             program: "claude",
             reason: "sign\u{1b}[31m in\n\n\u{202e}now” to let macOS update \u{200b}" + String(repeating: "x", count: 500),
             minutes: 60)
         #expect(text.contains("claude"))
         #expect(text.contains("60 minutes"))
-        #expect(text.contains("The agent wrote: “"))
-        #expect(!text.unicodeScalars.contains { $0.value < 32 || [0x202e, 0x200b].contains($0.value) })
+        #expect(text.contains("\n\nThe agent wrote:\n“"))
+        #expect(text.filter { $0 == "\n" }.count == 4)  // only our own line breaks
+        let withoutBreaks = text.replacing("\n", with: "")
+        #expect(!withoutBreaks.unicodeScalars.contains { $0.value < 32 || [0x202e, 0x200b].contains($0.value) })
         #expect(text.filter { $0 == "”" }.count == 1)
         #expect(text.hasSuffix("”"))
         #expect(text.count < 320)
