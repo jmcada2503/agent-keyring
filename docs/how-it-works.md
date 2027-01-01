@@ -170,9 +170,9 @@ the Mac password can open the accounts. macOS asks for it in its own window, and
 approve requests on this Mac, macOS may offer that too.
 
 **Why a form in the terminal?** The person is already there. It opens only in a real terminal, which agents normally do not have. An agent that
-makes its own terminal could fill it in, so whoever changes the site or the code field of an account must enter its secrets again. While a
-secret is typed, secure keyboard entry of macOS is on, as in every password field. The form uses the terminal's second screen, so nothing of
-it stays in the scrollback.
+makes its own terminal could fill it in. So a new site needs the password and the setup key again, and a new code field needs the setup key
+again. While a secret is typed, secure keyboard entry of macOS is on, as in every password field. The form uses the terminal's second screen,
+so nothing of it stays in the scrollback.
 
 **Why not the macOS keychain?** The part of the keychain that can demand an approval for each item is open only to programs with a signing
 identity from Apple, and this tool is built on your own Mac without one. The older kind of keychain is protected by your login password and is
