@@ -48,11 +48,21 @@ private final class Typing: @unchecked Sendable {
         let end = Date().addingTimeInterval(20)
         while !screen.contains(text), Date() < end { usleep(20_000) }
         #expect(screen.contains(text), "\(text)")
-        _ = keys.withCString { write(keyboard, $0, strlen($0)) }
+        press(Array(keys.utf8))
+    }
+    func press(_ bytes: [UInt8]) { _ = write(keyboard, bytes, bytes.count) }
+    /// How many bytes the next program in this terminal would read.
+    var leftOver: Int32 {
+        var count: Int32 = 0
+        ioctl(terminal, 0x4004_667F, &count)  // FIONREAD, which Swift does not know
+        return count
     }
     var isRunning: Bool { process.isRunning }
     func stop(with signal: Int32) { kill(process.processIdentifier, signal) }
     func exitCode() -> Int32 {
+        let end = Date().addingTimeInterval(20)
+        while isRunning, Date() < end { usleep(20_000) }
+        if isRunning { stop(with: SIGKILL) }
         process.waitUntilExit()
         return process.terminationStatus
     }
@@ -111,17 +121,19 @@ private final class Typing: @unchecked Sendable {
         #expect(saved.password.text == "pb")
     }
 
-    @Test func editStartsWithTheSavedValuesButNotTheSecrets() throws {
+    @Test func editShowsNeitherTheSavedUsernameNorTheSecretsAndKeepsThem() throws {
         let tool = Tool()
         try tool.add("one")
         let typing = try Typing(tool, "edit", "one")
         typing.when("Esc: cancel", press: "new" + String(repeating: Typing.down, count: 5) + "\r")
         #expect(typing.exitCode() == 0)
-        #expect(typing.screen.contains(Fake.username))
+        #expect(typing.screen.contains("https://example.com/new"))
+        #expect(!typing.screen.contains(Fake.usernameStart))
         #expect(!typing.screen.contains("•"))
         expectNoSecrets(typing.screen)
         let saved = try account(tool)
         #expect(saved.signInURL == "https://example.com/new")
+        #expect(saved.username == Fake.username)
         #expect(saved.password.text == Fake.password)
     }
 
@@ -165,6 +177,31 @@ private final class Typing: @unchecked Sendable {
         let saved = try account(tool)
         #expect(Array(saved.username.utf8) == Array(username.utf8))
         #expect(saved.password.text == password)
+    }
+
+    @Test func anIncompleteCharacterDoesNotSwallowTheNextKey() throws {
+        let typing = try Typing(Tool(), "add")
+        typing.when("Esc: cancel", press: "one")
+        typing.press([0xE2, 0x82] + Array("\r".utf8))
+        typing.when("username and password fields", press: "x")
+        typing.press([0xF0] + Array(Typing.paste("y").utf8) + [0xC3, 3])
+        #expect(typing.exitCode() == 4)
+    }
+
+    /// The start of an address says where it leads, so it must be clear that it is missing.
+    @Test func aShortenedValueSaysSo() throws {
+        let typing = try Typing(Tool(), "add")
+        typing.when("Esc: cancel", press: "one\rhttps://evil.test/\(String(repeating: "a", count: 40))https://example.com/")
+        typing.when("\u{1b}[0m …", press: Typing.escape)
+        #expect(typing.exitCode() == 4)
+    }
+
+    /// Otherwise they would reach the shell.
+    @Test func keysThatAreLeftOverAreDropped() throws {
+        let typing = try Typing(Tool(), "add")
+        typing.when("Esc: cancel", press: "one\u{3}left over\n")
+        #expect(typing.exitCode() == 4)
+        #expect(typing.leftOver == 0)
     }
 
     /// Only Enter saves. One ↓ or Tab too many must not ask for an approval.

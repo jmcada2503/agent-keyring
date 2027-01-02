@@ -2,7 +2,8 @@ import Foundation
 
 /// Everything that can go wrong. No case can carry a secret, a username or text from a web page.
 enum KeyringError: String, Error, Equatable, CaseIterable {
-    case usage, terminalNeeded = "terminal_needed", locked, refused, noAnswer = "no_answer", waitAfterRefusal = "wait_after_refusal", promptOpen = "prompt_open"
+    case usage, terminalNeeded = "terminal_needed", locked, refused, noAnswer = "no_answer", waitAfterRefusal =
+        "wait_after_refusal", promptOpen = "prompt_open"
     case fingerprintUnavailable = "fingerprint_unavailable", fingerprintLockedOut = "fingerprint_locked_out"
     case fingerprintsChanged = "fingerprints_changed", unprotectedKey = "unprotected_key", noAccounts = "no_accounts"
     case unknownLabel = "unknown_label", tooManyFailures = "too_many_failures"
@@ -81,7 +82,8 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
     /// Exit codes, as listed in --help.
     var exitCode: Int32 {
         switch self {
-        case .usage, .terminalNeeded, .badLabel, .labelTaken, .badSignInPage, .badSetupKey, .badAccount, .secretsNeededAgain: 2
+        case .usage, .terminalNeeded, .badLabel, .labelTaken, .badSignInPage, .badSetupKey, .badAccount, .secretsNeededAgain:
+            2
         case .locked: 3
         case .refused, .noAnswer, .cancelled: 4
         case .waitAfterRefusal, .promptOpen: 5
