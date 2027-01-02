@@ -1,7 +1,7 @@
 # How it works
 
 This page is for developers. It explains the parts of `agent-keyring`, what happens during a request and a sign-in, and why it was made
-this way. For what the tool can and cannot protect, see the [README](../README.md#what-this-protects-against-and-what-it-doesnt).
+this way. For what the tool can and cannot protect, see [Security](security.md).
 
 ## The parts
 
@@ -79,6 +79,34 @@ sequenceDiagram
    the key again.
 7. If the request fails, the background process ends. Only if another prompt is still open, it stays.
 
+The prompt looks like this:
+
+```text
+"agent-keyring" is trying to let agents use ALL your saved test accounts for 60 minutes.
+Asked by “claude (in iTerm2)”.
+
+The agent wrote:
+“Check the admin page on example.com”.
+```
+
+An agent can ask for less time with `--minutes`. Using the tool, or asking again, does not make the time longer. After a refusal, or if nobody
+answers, the next prompt must wait one minute. `add`, `edit` and `remove` always ask for approval, also while the tool is unlocked.
+
+## Which pages it works on
+
+An account belongs to **one exact site**: the same scheme (`https`), the same host and the same port as the saved sign-in page. The path can
+be different. So an account for `https://example.com/sign-in` also works on `https://example.com/admin/sign-in`, but not on
+`https://www.example.com` or `https://example.com:8443`. `http://` is allowed only for `localhost`, `127.0.0.1` and `[::1]`.
+
+`login` first looks for an open tab of that site that shows a password field. If there is none, it opens the saved sign-in page in a new tab.
+
+The username and password must be on the page at the same time, in one form with a submit button. The one-time code must come after
+that, as a second step. Codes must be the usual kind from an authenticator app: 6 digits, new every 30 seconds. These do not work: forms
+inside a frame, sites that ask for the username first and the password on a second page, passkeys, and codes by text message or email.
+
+The tool waits until a React page is ready before it types. It recognises Next.js pages and pages that React has already taken over. On
+another server-rendered React site with a very late script it could submit too early, and then report `rejected_password`.
+
 ## The life of a sign-in
 
 ```mermaid
@@ -131,7 +159,13 @@ An account with an empty sign-in page is an account of an app. `copy` works only
    locks. If the process is killed before anybody read it, the promise is worth nothing. Only if it is killed by force in the second after
    a paste, the value stays.
 
-Before it clears, it checks the change counter of the clipboard. If another program has written there, it does nothing.
+Before it clears, it checks the change counter of the clipboard. If another program has written there, it does nothing. What was on the
+clipboard before the copy is lost.
+
+A code is never given twice for the same saved account, and never in its last 5 seconds. So `copy` sometimes waits for the next one.
+
+When you save an account of an app, the approval prompt says: `save an app account. Agents can copy and read its username, password and codes.`
+If you see this for a website, refuse it: the sign-in page is missing.
 
 macOS can show an alert when a program reads the clipboard although nobody pasted. That concerns the reading program. The tool only
 writes.
