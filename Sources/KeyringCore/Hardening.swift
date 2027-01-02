@@ -17,19 +17,6 @@ enum Hardening {
         if result != KERN_SUCCESS { _exit(1) }
     }
 
-    /// macOS can write every typed key to the system log if a user default asks for it, and any program can set one.
-    static func turnOffTracing() {
-        var off = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        let known = [
-            "NSTraceEvents", "TSMTraceTrackpadIM", "TSMTraceEventInfo", "TSMTracePressAndHold", "TSMTraceIronwood",
-            "TSMTraceAssistiveTouch", "TSMTraceCharacterPalette",
-        ]
-        let present = UserDefaults.standard.dictionaryRepresentation().keys.filter {
-            $0.range(of: "trace|debug|log", options: [.regularExpression, .caseInsensitive]) != nil
-        }
-        for key in known + present { off[key] = false }
-        UserDefaults.standard.setVolatileDomain(off, forName: UserDefaults.argumentDomain)
-    }
     static func ownPath() -> String? { Program.path(of: getpid()) }
 
     /// Starts this program again with no environment at all, so that a variable set by an agent cannot turn on tracing in a system library.

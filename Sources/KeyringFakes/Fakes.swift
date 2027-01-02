@@ -57,8 +57,10 @@ struct FakeSettings: Codable {
     var answer: String?
     var promptSeconds = 0.0
     var fingerprints: UInt8 = 1
-    /// What the person types into the window. Nil cancels it.
+    /// What the person enters in the form. Nil cancels it.
     var form: AccountDraft?
+    /// Use the real form in the terminal instead.
+    var realForm = false
     var startAgain = false
     var clockOffset = 0.0
     var sleptSeconds = 0.0
@@ -75,7 +77,8 @@ struct FakeSettings: Codable {
         keys.fingerprints = Data([settings.fingerprints])
         keys.config = config
         var app = AppEnvironment(
-            folder: URL(fileURLWithPath: settings.folder), keys: keys, form: ScriptedForm(config: config),
+            folder: URL(fileURLWithPath: settings.folder), keys: keys,
+            form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),
             clock: ScriptedClock(config: config), screenLockName: settings.screenLockName, reasonToLock: { nil })
         app.backgroundArguments = ["--config", config.path]
         app.timing.noForm = 3.6
@@ -87,7 +90,8 @@ struct FakeSettings: Codable {
 
 private struct ScriptedForm: AccountForm {
     let config: URL
-    func run(_ draft: AccountDraft, editing: Bool, save: @escaping (AccountDraft) throws -> Void) throws -> Bool {
+    var canAsk: Bool { true }
+    func run(_ draft: AccountDraft, editing: Bool, save: (AccountDraft) throws -> Void) throws -> Bool {
         guard let form = FakeSettings.read(config).form else { return false }
         try save(form)
         return true
