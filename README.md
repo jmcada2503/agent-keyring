@@ -285,7 +285,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `browser_unreachable` | 9 | No browser answered on that port. Start it with `--remote-debugging-port`, or correct `--port`. |
 | `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
 | `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
-| `key_refused` | 11 | The key comes from an older version and accepts only a fingerprint. The accounts are fine, so do not delete them. Try again with your fingerprint. |
+| `key_refused` | 11 | The key did not accept this approval. The accounts were not changed. First try again with your fingerprint: older keys accept nothing else. Only if that fails too, the accounts can no longer be opened. Then delete the file `key` in `~/Library/Application Support/agent-keyring` (this cannot be undone) and run `add`, which offers to start again without the old accounts. |
 | `damaged_account` | 11 | An account file was changed or is damaged, so none is opened. `edit <label>` fails with the same message for the damaged one. Delete it with `remove <label>`. If that fails too, `add` offers to start again. |
 
 `log` shows what happened before, and `doctor` finds problems with the setup.
