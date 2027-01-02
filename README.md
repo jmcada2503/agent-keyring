@@ -18,106 +18,37 @@ less safe, because the agent can read what it pastes.
 
 ## Install
 
-You need:
+You need a Mac with Apple silicon, macOS 15 or newer, a Chromium browser such as Google Chrome, and Apple's Command Line Tools with
+Swift 6 or newer (`xcode-select --install`).
 
-- a Mac with Apple silicon and macOS 15 or newer. Touch ID is optional: you can also approve with your Mac password;
-- a macOS user that is an administrator, to install it;
-- Apple's Command Line Tools with Swift 6 or newer. They also contain `git`. Xcode is not needed;
-- a Chromium browser, such as Google Chrome.
-
-Type the commands in the Terminal app.
-
-**1. Get the Command Line Tools.** This opens a window. Click **Install** and wait until it is finished. If you already have them, the
-command says so.
-
-```sh
-xcode-select --install
-```
-
-Then check the version. It must be Swift 6.0 or higher. If it is older, update the Command Line Tools in System Settings > General >
-Software Update.
-
-```sh
-swift --version
-```
-
-**2. Get the code and build it.** This makes and signs the program `dist/agent-keyring`, and takes about a minute. There are no other
-packages to download.
+**1. Build and install the tool.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
+`/usr/local`: it could no longer install or update programs.
 
 ```sh
 git clone https://github.com/jmcada2503/agent-keyring.git
 cd agent-keyring
 scripts/build.sh
-```
-
-Stay in this folder for the next steps.
-
-**3. Install it as root.** If you still use an old Homebrew for Intel Macs in `/usr/local`, stop here: after this step it can no longer
-install or update programs, and it does not work with `sudo`.
-
-`sudo` asks for your Mac password, and shows nothing while you type it.
-
-```sh
 sudo install -d -o root -g wheel -m 755 /usr/local/bin
 sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
 ```
 
-Why root: an agent runs as your macOS user. If the program belonged to you, any agent could replace it with a changed copy. A program
-that belongs to root can be replaced only by an administrator. For the same reason, the first command makes the folder
-`/usr/local/bin` belong to root.
-
-**4. Check it.** The first command must show the checksum that `scripts/build.sh` printed at the end. In the answer of the second one,
-every line must start with `ok`.
+**2. Check it.** The checksum must be the one that `build.sh` printed, and every line of `doctor` must start with `ok`:
 
 ```sh
 shasum -a 256 /usr/local/bin/agent-keyring
 agent-keyring doctor
 ```
 
-**5. Teach your AI agent to use it.** This repository has a skill, a short text that tells an agent when and how to use the tool.
-
-For Claude Code (if you set `CLAUDE_CONFIG_DIR`, use the `skills` folder in there instead):
+**3. Add the skill**, so that your AI agent knows when and how to use the tool. For Claude Code:
 
 ```sh
 mkdir -p ~/.claude/skills
 cp -R skills/agent-keyring ~/.claude/skills/
 ```
 
-For Codex, Gemini CLI and GitHub Copilot CLI:
+For Codex, Gemini CLI and GitHub Copilot CLI, use `~/.agents/skills` instead.
 
-```sh
-mkdir -p ~/.agents/skills
-cp -R skills/agent-keyring ~/.agents/skills/
-```
-
-Other tools that support the open [Agent Skills](https://agentskills.io) format may use another folder. For Codex, and for tools without
-skills, also do [step 3 of First use](#3-tell-your-agent-about-it).
-
-Then go on with [First use](#first-use).
-
-**To update**, run this in the folder with the code. The saved accounts stay.
-
-```sh
-agent-keyring lock &&
-git pull &&
-scripts/build.sh &&
-sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
-```
-
-Then repeat step 4. If you use the skill, copy it again with the `cp` command from step 5.
-
-**To uninstall:**
-
-```sh
-agent-keyring lock
-sudo rm /usr/local/bin/agent-keyring
-```
-
-Then delete what you no longer need:
-
-- the saved accounts: the folder `~/Library/Application Support/agent-keyring`;
-- the skill: the folder `~/.claude/skills/agent-keyring` or `~/.agents/skills/agent-keyring`, and the text in `AGENTS.md`;
-- the browser profile for the agent, for example `~/agent-browser`. It may still be signed in to websites.
+Next: [save your first account](#first-use). See also [Update or uninstall](#update-or-uninstall).
 
 ## Example
 
@@ -374,6 +305,20 @@ A failed command says what is wrong. With `--json`, the short code is in `result
   addresses of the sites, the program names and the reasons.
 - **clean your clipboard.** The tool removes only what it put there itself. If you copy a password to paste it into the form, macOS keeps that copy.
 - **protect the site's session.** After signing in, the browser is signed in, and whoever controls the browser can use it.
+
+## Update or uninstall
+
+To update, run this in the folder with the code. Your saved accounts stay. Then copy the skill again, as in [Install](#install).
+
+```sh
+agent-keyring lock &&
+git pull &&
+scripts/build.sh &&
+sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
+```
+
+To uninstall, run `agent-keyring lock` and `sudo rm /usr/local/bin/agent-keyring`. Then delete the saved accounts in
+`~/Library/Application Support/agent-keyring`, the copied skill, and the browser profile of the agent (for example `~/agent-browser`).
 
 ## More
 
