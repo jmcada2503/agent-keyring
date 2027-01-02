@@ -3,7 +3,7 @@ import Foundation
 import LocalAuthentication
 
 /// The only key provider in the installed program. The private half never leaves the Secure Enclave, and macOS itself
-/// refuses to use it without a fingerprint from the set that existed when the key was made.
+/// refuses to use it until the person gives a fingerprint or the password of this Mac.
 struct SecureEnclaveKeys: KeyProvider {
     static let secondsToAnswer = 60.0
     init() {}
@@ -11,23 +11,23 @@ struct SecureEnclaveKeys: KeyProvider {
     static func accessControl() throws -> SecAccessControl {
         guard
             let control = SecAccessControlCreateWithFlags(
-                nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .biometryCurrentSet], nil)
-        else { throw KeyringError.fingerprintUnavailable }
+                nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, .userPresence], nil)
+        else { throw KeyringError.approvalUnavailable }
         return control
     }
     static var isAvailable: Bool {
-        SecureEnclave.isAvailable && LAContext().canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        SecureEnclave.isAvailable && LAContext().canEvaluatePolicy(.deviceOwnerAuthentication, error: nil)
     }
 
     func createKey() throws -> Data {
-        guard Self.isAvailable else { throw KeyringError.fingerprintUnavailable }
+        guard Self.isAvailable else { throw KeyringError.approvalUnavailable }
         return try SecureEnclave.P256.KeyAgreement.PrivateKey(accessControl: Self.accessControl()).dataRepresentation
     }
     func publicKey(of blob: Data) throws -> P256.KeyAgreement.PublicKey {
         try SecureEnclave.P256.KeyAgreement.PrivateKey(dataRepresentation: blob).publicKey
     }
 
-    func worksWithoutFingerprint(_ blob: Data) -> Bool {
+    func worksWithoutApproval(_ blob: Data) -> Bool {
         let silent = LAContext()
         silent.interactionNotAllowed = true
         guard
@@ -36,19 +36,13 @@ struct SecureEnclaveKeys: KeyProvider {
         else { return false }
         return (try? key.sharedSecretFromKeyAgreement(with: P256.KeyAgreement.PrivateKey().publicKey)) != nil
     }
-    func fingerprintSet() -> Data? {
-        let context = LAContext()
-        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
-        return context.domainState.biometry.stateHash
-    }
 
     func unlock(_ blob: Data, reason: String) throws -> UnlockedKey {
         let context = LAContext()
-        context.localizedFallbackTitle = ""  // no "Use Password…" button
         context.localizedCancelTitle = "Refuse"
         context.touchIDAuthenticationAllowableReuseDuration = 0  // unlocking the Mac a moment ago does not count
         var problem: NSError?
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: &problem) else {
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
             throw Self.translate(problem)
         }
         let done = DispatchSemaphore(value: 0)
@@ -75,10 +69,9 @@ struct SecureEnclaveKeys: KeyProvider {
     }
     static func translate(_ error: Error?) -> KeyringError {
         switch (error as? LAError)?.code {
-        case .userCancel, .userFallback, .authenticationFailed: .refused
+        case .userCancel, .authenticationFailed: .refused
         case .systemCancel, .appCancel: .noAnswer
-        case .biometryLockout: .fingerprintLockedOut
-        default: .fingerprintUnavailable
+        default: .approvalUnavailable
         }
     }
     struct Unlocked: UnlockedKey {

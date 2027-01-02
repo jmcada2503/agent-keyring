@@ -42,15 +42,12 @@ struct Doctor {
         let isPrivate = info.st_mode & S_IFMT == S_IFDIR && info.st_uid == getuid() && info.st_mode & 0o777 == 0o700
         return [
             check(
-                "Touch ID and Secure Enclave", SecureEnclaveKeys.isAvailable, good: "available",
-                bad: KeyringError.fingerprintUnavailable.message),
+                "Touch ID or Mac password, and Secure Enclave", SecureEnclaveKeys.isAvailable, good: "available",
+                bad: KeyringError.approvalUnavailable.message),
             check(
-                "Key", blob.map { !app.keys.worksWithoutFingerprint($0) } ?? true,
-                good: blob == nil ? "none yet; the first add makes one" : "refuses to work without a fingerprint",
+                "Key", blob.map { !app.keys.worksWithoutApproval($0) } ?? true,
+                good: blob == nil ? "none yet; the first add makes one" : "refuses to work without your approval",
                 bad: KeyringError.unprotectedKey.message),
-            check(
-                "Fingerprints", !vault.fingerprintsChanged(), good: "unchanged since the key was made",
-                bad: KeyringError.fingerprintsChanged.message),
             check(
                 "Storage folder", !hasFolder || isPrivate, good: hasFolder ? "private" : "not made yet",
                 bad: KeyringError.unsafeFolder.message),

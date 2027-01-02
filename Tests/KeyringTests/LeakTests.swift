@@ -444,7 +444,7 @@ private struct SignInSteps {
     }
 }
 
-/// Refused and unavailable fingerprints, a changed fingerprint set, a damaged account, wrong commands and all help texts.
+/// Refused and unavailable approvals, a damaged key, a damaged account, wrong commands and all help texts.
 private struct RefusalSteps {
     let driver: Driver
     var tool: Tool { driver.tool }
@@ -454,15 +454,15 @@ private struct RefusalSteps {
 
     func run() async throws {
         try await driver.add("one", url)
-        try await refuseTheFingerprint()
+        try await refuseTheApproval()
         try await driver.run(all: CommandLines.wrong, 2)
         try await driver.run(all: [["--help"], ["-h"], ["help"]], 0)
         try await driver.run(all: CommandLines.all.map { [$0, "--help"] }, 0)
-        try await changeTheFingerprints()
+        try await damageTheKey()
         try await damageTheAccount()
     }
 
-    private func refuseTheFingerprint() async throws {
+    private func refuseTheApproval() async throws {
         tool.settings.answer = "refused"
         tool.settings.promptSeconds = 1.2
         try await driver.runWatched(request, 4, "refused")
@@ -475,7 +475,7 @@ private struct RefusalSteps {
             endTheWait()
         }
         let answers: [(String, Int32)] = [
-            ("no_answer", 4), ("fingerprint_unavailable", 11), ("fingerprint_locked_out", 11),
+            ("no_answer", 4), ("approval_unavailable", 11), ("key_refused", 11),
         ]
         for (answer, code) in answers {
             tool.settings.answer = answer
@@ -491,9 +491,9 @@ private struct RefusalSteps {
         unlink(tool.folder.appendingPathComponent("refusals").path)
     }
 
-    private func changeTheFingerprints() async throws {
-        tool.settings.fingerprints = 7
-        try await driver.run(request, 11, "fingerprints_changed")
+    private func damageTheKey() async throws {
+        try Data("?".utf8).write(to: tool.folder.appendingPathComponent("key"))
+        try await driver.run(request, 11, "damaged_account")
         driver.form("two", url)
         try await driver.run(["add"], 4)
         try await driver.run(["doctor"], 11)

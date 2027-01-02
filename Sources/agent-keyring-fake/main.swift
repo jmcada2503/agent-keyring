@@ -1,4 +1,4 @@
-// TESTS ONLY. Never install this program: it opens its own test folder without a fingerprint.
+// TESTS ONLY. Never install this program: it opens its own test folder without an approval.
 import Foundation
 @testable import KeyringCore
 @testable import KeyringFakes

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The background process: asks for the fingerprint, keeps the accounts in memory for the hour, and signs in when asked.
+/// The background process: asks the person, keeps the accounts in memory for the hour, and signs in when asked.
 /// It ends itself when it locks, so nothing stays in memory.
 final class SessionProcess {
     private let app: AppEnvironment
@@ -72,7 +72,7 @@ final class SessionProcess {
             } else if let why = session.whyLocked {
                 end(why.rawValue)
             } else if app.clock.now() - started > 120 {
-                end("nobody used it")  // longer than a fingerprint prompt stays open
+                end("nobody used it")  // longer than a prompt stays open
             }
         }
         timer.resume()
@@ -159,11 +159,11 @@ final class SessionProcess {
     private func askAndUnlock(_ minutes: Int, _ text: String) throws {
         guard (1...Session.longest).contains(minutes) else { throw KeyringError.usage }
         guard try !vault.labels().isEmpty else { throw KeyringError.noAccounts }
-        guard app.reasonToLock() == nil else { throw KeyringError.fingerprintUnavailable }
+        guard app.reasonToLock() == nil else { throw KeyringError.approvalUnavailable }
         let open = try PromptGate.ask(app, vault, refusals, reason: text)
         defer { open.close() }
         let accounts = try vault.openAll(with: open)
-        guard app.reasonToLock() == nil else { throw KeyringError.fingerprintUnavailable }
+        guard app.reasonToLock() == nil else { throw KeyringError.approvalUnavailable }
         session.unlock(accounts, minutes: minutes)
     }
 

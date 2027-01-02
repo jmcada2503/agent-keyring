@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Testing
 @testable import KeyringCore
 @testable import KeyringFakes
@@ -231,28 +232,60 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         #expect(try vault.labels() == ["demo admin"])
     }
 
-    @Test func aPlantedKeyThatNeedsNoFingerprintIsRefused() throws {
+    @Test func aPlantedKeyThatNeedsNoApprovalIsRefused() throws {
         let keys = FakeKeys()
         let vault = Vault(folder: temporaryFolder(), keys: keys)
         try vault.start()
         keys.unprotected = true
         #expect(throws: KeyringError.unprotectedKey) { try vault.unlock(reason: "x") }
+        #expect(vault.reasonToStartAgain() == .unprotectedKey)
     }
 
-    @Test func changedFingerprintsAreExplainedAndICanStartAgain() throws {
-        let keys = FakeKeys()
-        let vault = Vault(folder: temporaryFolder(), keys: keys)
+    @Test func aDamagedKeyIsExplainedAndICanStartAgain() throws {
+        let vault = Vault(folder: temporaryFolder(), keys: FakeKeys())
         try vault.start()
         try vault.save(sampleAccount(), with: vault.unlock(reason: "x"))
-        #expect(!vault.fingerprintsChanged())
-        keys.fingerprints = Data([9])
-        #expect(vault.fingerprintsChanged())
-        #expect(throws: KeyringError.fingerprintsChanged) { try vault.unlock(reason: "x") }
-        #expect(KeyringError.fingerprintsChanged.message.contains("add"))
+        #expect(vault.reasonToStartAgain() == nil)
+        try Data("?".utf8).write(to: vault.folder.appendingPathComponent("key"))
+        #expect(vault.reasonToStartAgain() == .damagedAccount)
+        #expect(throws: KeyringError.damagedAccount) { try vault.unlock(reason: "x") }
         try vault.startAgain()
         #expect(try vault.labels().isEmpty)
         try vault.save(sampleAccount(), with: vault.unlock(reason: "x"))
         #expect(try vault.labels().count == 1)
+    }
+
+    /// Keys of older versions accept only a fingerprint. After the Mac password, nobody may be told to delete good accounts.
+    @Test func aKeyThatDoesNotAcceptTheApprovalIsNotADamagedAccount() throws {
+        let keys = FakeKeys()
+        let vault = Vault(folder: temporaryFolder(), keys: keys)
+        try vault.start()
+        try vault.save(sampleAccount(), with: vault.unlock(reason: "x"))
+        keys.acceptsApproval = false
+        #expect(throws: KeyringError.keyRefused) { try vault.unlock(reason: "x") }
+        #expect(vault.reasonToStartAgain() == nil)
+        keys.acceptsApproval = true
+        #expect(try vault.openAll(with: vault.unlock(reason: "x")).count == 1)
+    }
+
+    /// The real key of this Mac's Secure Enclave. It is not saved, and no prompt appears.
+    @Test(.enabled(if: SecureEnclaveKeys.isAvailable)) func theRealKeyNeedsAPerson() throws {
+        let keys = SecureEnclaveKeys()
+        #expect(try !keys.worksWithoutApproval(keys.createKey()))
+    }
+    @Test func theRealKeyAcceptsAFingerprintOrTheMacPassword() throws {
+        func rule(_ who: SecAccessControlCreateFlags) -> SecAccessControl? {
+            SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, who], nil)
+        }
+        #expect(try SecureEnclaveKeys.accessControl() == rule(.userPresence))
+        #expect(rule(.userPresence) != rule(.biometryCurrentSet))  // so the comparison means something
+    }
+    @Test(arguments: [
+        (LAError.userCancel, KeyringError.refused), (.authenticationFailed, .refused), (.systemCancel, .noAnswer),
+        (.appCancel, .noAnswer), (.passcodeNotSet, .approvalUnavailable), (.notInteractive, .approvalUnavailable),
+    ])
+    func answersOfMacOSAreUnderstood(code: LAError.Code, result: KeyringError) {
+        #expect(SecureEnclaveKeys.translate(LAError(code)) == result)
     }
 
     @Test(arguments: ["", "   ", "a\nb", "a\u{1b}[2J", String(repeating: "x", count: 81), "a\u{202e}b"])

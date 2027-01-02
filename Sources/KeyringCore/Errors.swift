@@ -4,8 +4,8 @@ import Foundation
 enum KeyringError: String, Error, Equatable, CaseIterable {
     case usage, terminalNeeded = "terminal_needed", locked, refused, noAnswer = "no_answer", waitAfterRefusal =
         "wait_after_refusal", promptOpen = "prompt_open"
-    case fingerprintUnavailable = "fingerprint_unavailable", fingerprintLockedOut = "fingerprint_locked_out"
-    case fingerprintsChanged = "fingerprints_changed", unprotectedKey = "unprotected_key", noAccounts = "no_accounts"
+    case approvalUnavailable = "approval_unavailable", keyRefused = "key_refused"
+    case unprotectedKey = "unprotected_key", noAccounts = "no_accounts"
     case unknownLabel = "unknown_label", tooManyFailures = "too_many_failures"
     case badLabel = "bad_label", labelTaken = "label_taken", badSignInPage = "bad_sign_in_page", badSetupKey =
         "bad_setup_key", badAccount =
@@ -26,17 +26,15 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
         case .terminalNeeded: "The person must run this command in a terminal. Agents cannot use it."
         case .locked: "Locked. Run: agent-keyring request --reason \"why you need to sign in\""
         case .refused: "The person refused the request. Do not ask again unless they tell you to."
-        case .noAnswer: "Nobody answered the fingerprint prompt."
+        case .noAnswer: "Nobody answered the approval prompt."
         case .waitAfterRefusal: "The last request was refused or not answered. Wait before asking again."
-        case .promptOpen: "Another fingerprint prompt is already open. Wait for its answer."
-        case .fingerprintUnavailable:
-            "Touch ID is not available now. Is the lid closed, the screen locked, or no fingerprint set up? There is no password fallback."
-        case .fingerprintLockedOut:
-            "macOS turned Touch ID off after too many wrong tries. Lock the screen and unlock it with your macOS password, then try again."
-        case .fingerprintsChanged:
-            "A fingerprint was added or removed in macOS, so the saved accounts can never be opened again. This is deliberate: it stops someone from adding their own finger. Run agent-keyring add to start again with an empty list."
+        case .promptOpen: "Another approval prompt is already open. Wait for its answer."
+        case .approvalUnavailable:
+            "macOS cannot ask the person now. Is the screen locked, or does this Mac have no password?"
+        case .keyRefused:
+            "The saved key did not accept this approval. The accounts were not changed. Try again with your fingerprint: older keys accept nothing else. If that fails too, this version cannot use the key. To start with an empty list, the person can move the folder ~/Library/Application Support/agent-keyring to another place, keep it, and run agent-keyring add. Do not delete anything in it."
         case .unprotectedKey:
-            "The key file works without a fingerprint, so another program may have replaced it. Nothing was opened or saved. Run agent-keyring add to start again."
+            "The key file works without an approval, so another program may have replaced it. Nothing was opened or saved. Run agent-keyring add to start again."
         case .noAccounts: "No accounts are saved yet. The person must run: agent-keyring add"
         case .unknownLabel: "There is no account with that label. Run: agent-keyring list"
         case .tooManyFailures:
@@ -94,9 +92,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
             8
         case .browserUnreachable: 9
         case .unknownLabel, .noAccounts: 10
-        case .fingerprintUnavailable, .fingerprintLockedOut, .fingerprintsChanged, .unprotectedKey, .damagedAccount,
-            .unsafeFolder:
-            11
+        case .approvalUnavailable, .keyRefused, .unprotectedKey, .damagedAccount, .unsafeFolder: 11
         case .storage, .sessionUnavailable, .internalError: 1
         }
     }
