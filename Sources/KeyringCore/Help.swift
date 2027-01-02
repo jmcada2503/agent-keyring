@@ -46,9 +46,8 @@ enum Help {
         "edit": """
         agent-keyring edit <label>
         Opens a form in the terminal to change a saved account. Needs approval. It never shows the saved username, password
-        or setup key; leave them empty to keep them. A new site needs the password and the setup key again, and a new code
-        field needs the setup key again.
-        Agents must not run this.
+        or setup key; leave them empty to keep them. For a new site, enter all of them again. For a new code field, enter the
+        setup key again. Agents must not run this.
         """,
         "remove": "agent-keyring remove <label>\nDeletes a saved account. Needs approval.",
         "list":
