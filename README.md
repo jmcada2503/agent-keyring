@@ -31,7 +31,7 @@ shasum -a 256 /usr/local/bin/agent-keyring
 agent-keyring doctor
 ```
 
-**3. Add the skill**, so that your AI agent knows how to use it. It works from any folder. This is for Claude Code. For Codex, Gemini CLI and GitHub Copilot CLI, use
+**3. Add the skill**, so that your AI agent knows how to use it. This is for Claude Code. For Codex, Gemini CLI and GitHub Copilot CLI, use
 `~/.agents/skills` instead.
 
 ```sh
