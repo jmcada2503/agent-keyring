@@ -117,7 +117,9 @@ fragment, because these can hold tokens. Error texts from the browser are droppe
 - The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the Mac is
   unlocked, only on this Mac, and only after a fingerprint or the Mac password (`userPresence`).
 - A key made by an older version accepts only a fingerprint (`biometryCurrentSet`), and an update does not change it. After the Mac password,
-  the result is then `key_refused`. The accounts are still fine.
+  the result is then `key_refused`. The accounts were not changed, so try again with the fingerprint. If that fails too, the key can no longer
+  be used, because the fingerprints changed or the key file is damaged, and the accounts cannot be opened. Only then, delete the file `key`
+  and run `agent-keyring add`, which offers to start again.
 - Each time an account is saved, the tool makes a new, temporary P-256 key. Two shared secrets are calculated: one from the temporary key and
   the Enclave key, and one from the Enclave key with itself. HKDF-SHA256 makes one key from both, and AES-256-GCM encrypts the account with
   it.

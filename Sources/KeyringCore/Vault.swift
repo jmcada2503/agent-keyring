@@ -102,7 +102,7 @@ final class Vault {
         do {
             let publicKey = try keys.publicKey(of: blob)
             let key = try keys.unlock(blob, reason: reason)
-            // The key itself is readable, so a failure here says nothing bad about the accounts.
+            // An old key after the Mac password, or a key that can never be used again. This does not show which one.
             guard let ownerProof = try? key.agree(with: publicKey) else { throw KeyringError.keyRefused }
             return OpenVault(key: key, publicKey: publicKey, ownerProof: ownerProof)
         } catch { throw error as? KeyringError ?? .damagedAccount }

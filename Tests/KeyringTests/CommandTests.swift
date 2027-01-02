@@ -77,6 +77,23 @@ import Testing
         #expect(try tool.run("list").out == "two\n")
     }
 
+    /// The way out that the message of `key_refused` describes, for a key that can never be used again.
+    @Test func afterARefusingKeyIsDeletedAddOffersToStartAgain() throws {
+        let tool = Tool()
+        try tool.add("one")
+        tool.settings.answer = "key_refused"
+        tool.settings.startAgain = true
+        tool.settings.form = .init(
+            label: "two", signInURL: "https://example.com/", username: "u", password: "p", setupKey: "")
+        #expect(try tool.run("add").code == 11)
+        #expect(try tool.run("list").out == "one\n")
+        try FileManager.default.removeItem(at: tool.folder.appendingPathComponent("key"))
+        tool.settings.answer = nil
+        #expect(try tool.run("add").code == 0)
+        #expect(try tool.run("list").out == "two\n")
+        #expect(try tool.run("request", "--reason", "x", "--json").result == "unlocked")
+    }
+
     @Test func editKeepsSecretsThatWereLeftEmptyAndRemoveDeletes() throws {
         let tool = Tool()
         try tool.add("one")

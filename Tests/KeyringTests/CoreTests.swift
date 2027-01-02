@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Testing
 @testable import KeyringCore
 @testable import KeyringFakes
@@ -237,6 +238,7 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         try vault.start()
         keys.unprotected = true
         #expect(throws: KeyringError.unprotectedKey) { try vault.unlock(reason: "x") }
+        #expect(vault.reasonToStartAgain() == .unprotectedKey)
     }
 
     @Test func aDamagedKeyIsExplainedAndICanStartAgain() throws {
@@ -270,6 +272,20 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
     @Test(.enabled(if: SecureEnclaveKeys.isAvailable)) func theRealKeyNeedsAPerson() throws {
         let keys = SecureEnclaveKeys()
         #expect(try !keys.worksWithoutApproval(keys.createKey()))
+    }
+    @Test func theRealKeyAcceptsAFingerprintOrTheMacPassword() throws {
+        func rule(_ who: SecAccessControlCreateFlags) -> SecAccessControl? {
+            SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, who], nil)
+        }
+        #expect(try SecureEnclaveKeys.accessControl() == rule(.userPresence))
+        #expect(rule(.userPresence) != rule(.biometryCurrentSet))  // so the comparison means something
+    }
+    @Test(arguments: [
+        (LAError.userCancel, KeyringError.refused), (.authenticationFailed, .refused), (.systemCancel, .noAnswer),
+        (.appCancel, .noAnswer), (.passcodeNotSet, .approvalUnavailable), (.notInteractive, .approvalUnavailable),
+    ])
+    func answersOfMacOSAreUnderstood(code: LAError.Code, result: KeyringError) {
+        #expect(SecureEnclaveKeys.translate(LAError(code)) == result)
     }
 
     @Test(arguments: ["", "   ", "a\nb", "a\u{1b}[2J", String(repeating: "x", count: 81), "a\u{202e}b"])
