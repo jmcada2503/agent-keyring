@@ -32,7 +32,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
         case .approvalUnavailable:
             "macOS cannot ask the person now. Is the screen locked, or does this Mac have no password?"
         case .keyRefused:
-            "The saved key did not accept this approval. The accounts were not changed. Try again with your fingerprint: older keys accept nothing else. If that fails too, the key can no longer be used (the fingerprints changed, or the key file is damaged), and the accounts cannot be opened. Then the person can start again: delete the file “key” in ~/Library/Application Support/agent-keyring and run agent-keyring add, which offers it."
+            "The saved key did not accept this approval. The accounts were not changed. Try again with your fingerprint: older keys accept nothing else. If that fails too, this version cannot use the key. To start with an empty list, the person can move the folder ~/Library/Application Support/agent-keyring to another place, keep it, and run agent-keyring add. Do not delete anything in it."
         case .unprotectedKey:
             "The key file works without an approval, so another program may have replaced it. Nothing was opened or saved. Run agent-keyring add to start again."
         case .noAccounts: "No accounts are saved yet. The person must run: agent-keyring add"
