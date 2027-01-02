@@ -379,3 +379,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 
 - [How it works](docs/how-it-works.md): the parts, the encryption, how typing is kept safe, and why it was made this way.
 - [Development](docs/development.md): building, testing, and what must be tested by hand.
+
+## Licence
+
+[MIT](LICENSE)
