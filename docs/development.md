@@ -2,7 +2,7 @@
 
 ## Building
 
-You need an Apple silicon Mac with macOS 15 or newer, and Apple's Command Line Tools with Swift 6 or newer. Xcode is not needed. There are no other
+You need an Apple silicon Mac with macOS 15 or newer, and Apple's Command Line Tools with Swift 6 or newer (`xcode-select --install`). Xcode is not needed. There are no other
 packages to download.
 
 ```sh
