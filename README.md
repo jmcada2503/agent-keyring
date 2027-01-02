@@ -8,37 +8,40 @@ types everything into the page itself. The accounts are stored encrypted, only o
 
 ## Install
 
-You need a Mac with Apple silicon, macOS 15 or newer, a Chromium browser such as Google Chrome, and Apple's Command Line Tools with
-Swift 6 or newer (`xcode-select --install`).
+You need a Mac with Apple silicon, macOS 15 or newer, and a Chromium browser such as Google Chrome.
 
-**1. Build and install the tool.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
+**1. Download and install it.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
 `/usr/local`: it could no longer install or update programs.
 
 ```sh
-git clone https://github.com/jmcada2503/agent-keyring.git
-cd agent-keyring
-scripts/build.sh
-sudo install -d -o root -g wheel -m 755 /usr/local/bin
-sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
+curl -fLO https://github.com/jmcada2503/agent-keyring/releases/latest/download/agent-keyring.tar.gz &&
+tar -xzf agent-keyring.tar.gz &&
+cd agent-keyring &&
+sudo install -d -o root -g wheel -m 755 /usr/local/bin &&
+sudo install -o root -g wheel -m 755 agent-keyring /usr/local/bin/agent-keyring
 ```
 
-**2. Check it.** The checksum must be the one that `build.sh` printed, and every line of `doctor` must start with `ok`:
+Do not download it with a browser: macOS would block it, because it is not notarized by Apple.
+
+**2. Check it.** The checksum must be the one on the [release page](https://github.com/jmcada2503/agent-keyring/releases/latest), and every
+line of `doctor` must start with `ok`:
 
 ```sh
 shasum -a 256 /usr/local/bin/agent-keyring
 agent-keyring doctor
 ```
 
-**3. Add the skill**, so that your AI agent knows when and how to use the tool. For Claude Code:
+**3. Add the skill**, so that your AI agent knows how to use it. This is for Claude Code. For Codex, Gemini CLI and GitHub Copilot CLI, use
+`~/.agents/skills` instead.
 
 ```sh
-mkdir -p ~/.claude/skills
-cp -R skills/agent-keyring ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -R skills/agent-keyring ~/.claude/skills/
 ```
 
-For Codex, Gemini CLI and GitHub Copilot CLI, use `~/.agents/skills` instead.
+GitHub builds this package from the code here, so you trust GitHub and this repository. You can also
+[build it yourself](docs/development.md#building).
 
-Next: [save your first account](#first-use). See also [Update or uninstall](#update-or-uninstall).
+Next: [save your first account](#first-use).
 
 ## First use
 
@@ -144,14 +147,7 @@ Some sites do not work at all: see [Which pages it works on](docs/how-it-works.m
 
 ## Update or uninstall
 
-To update, run this in the folder with the code. Your saved accounts stay. Then copy the skill again, as in [Install](#install).
-
-```sh
-agent-keyring lock &&
-git pull &&
-scripts/build.sh &&
-sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
-```
+To update, run `agent-keyring lock` and do the [Install](#install) steps again. Your saved accounts stay.
 
 To uninstall, run `agent-keyring lock` and `sudo rm /usr/local/bin/agent-keyring`. Then delete the saved accounts in
 `~/Library/Application Support/agent-keyring`, the copied skill, and the browser profile of the agent (for example `~/agent-browser`).

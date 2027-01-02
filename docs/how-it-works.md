@@ -236,7 +236,7 @@ keyboard entry of macOS is on, as in every password field. The form uses the ter
 scrollback.
 
 **Why not the macOS keychain?** The part of the keychain that can demand an approval for each item is open only to programs with a signing
-identity from Apple, and this tool is built on your own Mac without one. The older kind of keychain is protected by your login password and is
+identity from Apple, and this tool has none. The older kind of keychain is protected by your login password and is
 normally open while you are logged in. The tool therefore uses the Secure Enclave directly and keeps its own encrypted files.
 
 **Why a background process?** Something must hold the accounts between two commands. The other choices are an approval for each sign-in, or
