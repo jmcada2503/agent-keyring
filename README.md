@@ -35,7 +35,9 @@ agent-keyring doctor
 `~/.agents/skills` instead.
 
 ```sh
-mkdir -p ~/.claude/skills && cp -R skills/agent-keyring ~/.claude/skills/
+mkdir -p ~/.claude/skills &&
+curl -fsSL https://github.com/jmcada2503/agent-keyring/releases/latest/download/agent-keyring.tar.gz |
+tar -xz -C ~/.claude/skills --strip-components 2 agent-keyring/skills
 ```
 
 GitHub builds this package from the code here, so you trust GitHub and this repository. You can also
