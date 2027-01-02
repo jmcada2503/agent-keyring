@@ -28,10 +28,12 @@ npx playwright install chromium
 
 Without it, the test run crashes as soon as a test needs the browser.
 
+All tests take about a minute after building. You can also run one group, or one test:
+
 ```sh
-scripts/test.sh                              # all tests, about half a minute after building
-scripts/test.sh --filter Locking             # one group
-scripts/test.sh --filter wrongCode           # one test
+scripts/test.sh
+scripts/test.sh --filter Locking
+scripts/test.sh --filter wrongCode
 ```
 
 Extra arguments go to `swift test`. Use the script and not `swift test` alone: it tells Swift where the test library is when Xcode is
@@ -49,7 +51,8 @@ not installed.
 
 `Tool.swift` and `TestSite.swift` are helpers.
 
-The tests do not touch your saved accounts. Each test uses its own temporary folder.
+The tests do not touch your saved accounts. Each test uses its own temporary folder. Do not run the tests twice at the same time: the leak
+test also looks at new temporary files, and would find the fake secrets of the other run.
 
 ## The test-only program
 

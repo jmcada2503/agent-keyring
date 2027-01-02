@@ -4,8 +4,8 @@
 giving them the username, the password or the one-time code.
 
 Without it, you would have to paste a password into the chat, or sign in by hand each time. With it, you save an account once. When an
-agent needs it, you approve with your fingerprint or your Mac password. The tool then types the username, password and code into the page itself. The agent
-learns only whether it worked, and the address of the page.
+agent needs it, you approve with your fingerprint or your Mac password. The tool then types the username, password and code into the
+page itself. The agent learns only whether it worked, and the address of the page.
 
 The accounts are stored only on this Mac. They are encrypted with a key in the Secure Enclave, a separate part of Apple's chip that never
 gives the key out.
@@ -18,26 +18,41 @@ gives the key out.
 You need:
 
 - a Mac with Apple silicon and macOS 15 or newer. Touch ID is optional: you can also approve with your Mac password;
-- an administrator password, to install it;
+- a macOS user that is an administrator, to install it;
 - Apple's Command Line Tools with Swift 6 or newer. They also contain `git`. Xcode is not needed;
 - a Chromium browser, such as Google Chrome.
 
-**1. Get the Command Line Tools**, if you do not have them yet:
+Type the commands in the Terminal app.
+
+**1. Get the Command Line Tools.** This opens a window. Click **Install** and wait until it is finished. If you already have them, the
+command says so.
 
 ```sh
 xcode-select --install
-swift --version     # must say 6.0 or higher
 ```
 
-**2. Get the code and build it.** There are no other packages to download.
+Then check the version. It must be Swift 6.0 or higher. If it is older, update the Command Line Tools in System Settings > General >
+Software Update.
+
+```sh
+swift --version
+```
+
+**2. Get the code and build it.** This makes and signs the program `dist/agent-keyring`, and takes about a minute. There are no other
+packages to download.
 
 ```sh
 git clone https://github.com/jmcada2503/agent-keyring.git
 cd agent-keyring
-scripts/build.sh    # builds and signs dist/agent-keyring, and prints its checksum
+scripts/build.sh
 ```
 
-**3. Install it as root:**
+Stay in this folder for the next steps.
+
+**3. Install it as root.** If you still use an old Homebrew for Intel Macs in `/usr/local`, stop here: after this step it can no longer
+install or update programs, and it does not work with `sudo`.
+
+`sudo` asks for your Mac password, and shows nothing while you type it.
 
 ```sh
 sudo install -d -o root -g wheel -m 755 /usr/local/bin
@@ -48,39 +63,58 @@ Why root: an agent runs as your macOS user. If the program belonged to you, any 
 that belongs to root can be replaced only by an administrator. For the same reason, the first command makes the folder
 `/usr/local/bin` belong to root.
 
-**4. Check it:**
+**4. Check it.** The first command must show the checksum that `scripts/build.sh` printed at the end. In the answer of the second one,
+every line must start with `ok`.
 
 ```sh
-shasum -a 256 /usr/local/bin/agent-keyring     # must be the checksum that build.sh printed
-agent-keyring doctor                           # every line should start with "ok"
+shasum -a 256 /usr/local/bin/agent-keyring
+agent-keyring doctor
 ```
 
-**5. Teach your AI agent to use it.** This repository has a skill, a short text that tells an agent when and how to use the tool. For
-Claude Code:
+**5. Teach your AI agent to use it.** This repository has a skill, a short text that tells an agent when and how to use the tool.
+
+For Claude Code (if you set `CLAUDE_CONFIG_DIR`, use the `skills` folder in there instead):
 
 ```sh
 mkdir -p ~/.claude/skills
 cp -R skills/agent-keyring ~/.claude/skills/
 ```
 
-The skill uses the open [Agent Skills](https://agentskills.io) format. For another tool that supports it, copy the folder
-`skills/agent-keyring` to the place where that tool looks for skills. For a tool without skills, see
-[Tell your agent about it](#3-tell-your-agent-about-it).
+For Codex, Gemini CLI and GitHub Copilot CLI:
+
+```sh
+mkdir -p ~/.agents/skills
+cp -R skills/agent-keyring ~/.agents/skills/
+```
+
+Other tools that support the open [Agent Skills](https://agentskills.io) format may use another folder. For Codex, and for tools without
+skills, also do [step 3 of First use](#3-tell-your-agent-about-it).
 
 Then go on with [First use](#first-use).
 
 **To update**, run this in the folder with the code. The saved accounts stay.
 
 ```sh
-agent-keyring lock
-git pull
-scripts/build.sh
+agent-keyring lock &&
+git pull &&
+scripts/build.sh &&
 sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
-cp -R skills/agent-keyring ~/.claude/skills/     # if you use the skill
 ```
 
-**To uninstall**, run `agent-keyring lock` and then `sudo rm /usr/local/bin/agent-keyring`. The saved accounts are in
-`~/Library/Application Support/agent-keyring`. Delete that folder too if you do not need them any more.
+Then repeat step 4. If you use the skill, copy it again with the `cp` command from step 5.
+
+**To uninstall:**
+
+```sh
+agent-keyring lock
+sudo rm /usr/local/bin/agent-keyring
+```
+
+Then delete what you no longer need:
+
+- the saved accounts: the folder `~/Library/Application Support/agent-keyring`;
+- the skill: the folder `~/.claude/skills/agent-keyring` or `~/.agents/skills/agent-keyring`, and the text in `AGENTS.md`;
+- the browser profile for the agent, for example `~/agent-browser`. It may still be signed in to websites.
 
 ## Example
 
@@ -125,11 +159,14 @@ A form opens in the terminal. Move with Enter and the arrow keys. The password a
 Choose **Save** and press Enter. Then approve with Touch ID or your Mac password. Esc cancels.
 
 **The sign-in page must be the page that shows the username and password fields.** Another page of the same site, such as the home page
-`https://example.com/`, does not work, even if it has a "Sign in" link. The tool does not follow links. It then fails with `no_form`. To
-correct the address, run `agent-keyring edit "demo admin"`.
+`https://example.com/`, does not work, even if it has a "Sign in" link. The tool does not follow links. It then fails with `no_form`.
 
-**The authenticator setup key is not the 6-digit code.** It is the long secret from which an authenticator app makes the codes. A site shows it
-when you turn on two-step sign-in: as a QR code, and often also as text under a link such as "Can't scan the code?". It looks like
+**To correct an account**, run `agent-keyring edit "demo admin"`. You approve first, and then the same form opens. It does not
+show the saved username, password and setup key. Leave them empty to keep them. If you change to another site, enter all three again. If
+you change the code field, enter the setup key again.
+
+**The authenticator setup key is not the 6-digit code.** It is the long secret from which an authenticator app makes the codes. A site
+shows it when you turn on two-step sign-in: as a QR code, and often also as text under a link such as "Can't scan the code?". It looks like
 `JBSW Y3DP EHPK 3PXP`. You can also enter the text inside the QR code, which starts with `otpauth://totp/`. Most sites show the key only once.
 If you do not have it, turn two-step sign-in off and on again for the test account. If the site asks for no code, leave the field empty.
 
@@ -145,12 +182,13 @@ in which you are signed in with your own accounts. If you use another port than 
 
 ### 3. Tell your agent about it
 
-If you installed the skill, there is nothing to do: the agent uses it when it has to sign in. If your tool does not support skills, paste
-this into the agent's instructions, for example into `AGENTS.md`:
+If you installed the skill, there is normally nothing to do: the agent uses it when it has to sign in. Codex is different: by default, its
+newer versions show the model only the names of skills, not when to use them. For Codex, and for tools without skills, paste this into the
+agent's instructions, for example into `AGENTS.md`:
 
 ```text
 To sign in to a website with a test account, use `agent-keyring` (see `agent-keyring --help`).
-Check `agent-keyring status --json`.
+Find the label of the account with `agent-keyring list --json`, and check `agent-keyring status --json`.
 If it is locked, run `agent-keyring request --reason "<what and where>" --json`.
 Then run `agent-keyring login "<label>" --port <port> --json`, and `agent-keyring lock` when you are done.
 Never ask me for a password or code, and never try to read one from a page.
@@ -159,13 +197,13 @@ If I refuse, do not ask again unless I tell you to.
 
 ## How approval works
 
-When an agent runs `request`, macOS asks for your fingerprint. You can always choose to enter your Mac password there instead. It is the
-normal password of your Mac, and the window belongs to macOS: the tool never sees that password. The prompt says for how long, which
-program asks, and the reason that the agent wrote:
+When an agent runs `request`, macOS asks for your fingerprint. You can always choose to enter your Mac password there instead. The window
+belongs to macOS, so the tool never sees that password. If you allowed an Apple Watch to approve requests on this Mac, macOS may offer
+that too. The prompt says for how long, which program asks, and the reason that the agent wrote:
 
 ```text
 "agent-keyring" is trying to let agents sign in with ALL your saved test accounts for 60 minutes.
-Asked by: claude (in iTerm2)
+Asked by “claude (in iTerm2)”.
 
 The agent wrote:
 “Check the admin page on example.com”.
@@ -194,8 +232,8 @@ be different. So an account for `https://example.com/sign-in` also works on `htt
 `login` first looks for an open tab of that site that shows a password field. If there is none, it opens the saved sign-in page in a new tab.
 
 The username and password must be on the page at the same time, in one form with a submit button. The one-time code must come after
-that, as a second step. Codes must be the usual kind from an authenticator app: 6 digits, new every 30 seconds. These do not work: forms inside a frame, sites that
-ask for the username first and the password on a second page, passkeys, and codes by text message or email.
+that, as a second step. Codes must be the usual kind from an authenticator app: 6 digits, new every 30 seconds. These do not work: forms
+inside a frame, sites that ask for the username first and the password on a second page, passkeys, and codes by text message or email.
 
 The tool waits until a React page is ready before it types. It recognises Next.js pages and pages that React has already taken over. On
 another server-rendered React site with a very late script it could submit too early, and then report `rejected_password`.
@@ -210,7 +248,7 @@ another server-rendered React site with a very late script it could submit too e
 | `login <label> [--port 9333]` | Signs in, in a browser that is already running | must be unlocked |
 | `lock` | Locks at once | no |
 | `add` | Opens the form to save an account. Only in a terminal | yes |
-| `edit <label>` | Opens the form to change an account. Only in a terminal. It never shows the saved password or setup key | yes |
+| `edit <label>` | Opens the form to change an account. Only in a terminal. Never shows the saved username, password or setup key | yes |
 | `remove <label>` | Deletes an account | yes |
 | `log` | Shows who unlocked it, and which account was used where | no |
 | `doctor` | Checks the setup | no |
@@ -236,17 +274,18 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `rejected_code` | 6 | The site did not accept the code. Check the setup key, and that the clock of the Mac is right. |
 | `too_many_failures` | 7 | Two sign-ins in a row failed, so this account is blocked, to stop the site from locking it. Solve the problem, then `lock` and `request` again. |
 | `no_form` | 8 | The page shows no password field. Is the saved address the page **with the form**? Is the browser already signed in? Is the form inside a frame? |
-| `wrong_site` | 8 | The page went to another site. Save the address where the form really is. |
-| `ambiguous_form` | 8 | The tool cannot tell which field to use, or found no submit button. If the problem is the code field, set "Code field" with `edit`. |
+| `wrong_site` | 8 | The page went to another site. Save the address where the form really is, with `edit`, and enter the username, password and setup key again. |
+| `ambiguous_form` | 8 | The tool cannot tell which field to use, or found no submit button. If the problem is the code field, set "Code field" with `edit`, and enter the setup key again. |
 | `page_not_ready` | 8 | The page did not finish loading in time. Nothing was sent. Try again. |
 | `page_refused_input`, `page_changed` | 8 | The form did not accept the text, or the page changed during typing. Nothing was sent. Do not touch the tab while `login` runs. |
 | `unsafe_form` | 8 | The form would put the password in the address or send it to another site. The tool stopped it. Tell the people who make the site. |
-| `no_code_step` | 8 | The page showed no code field that the tool knows. Run `edit` and put a CSS selector in "Code field", for example `#code`. |
+| `no_code_step` | 8 | The page showed no code field that the tool knows. Run `edit`, put a CSS selector in "Code field", for example `#code`, and enter the setup key again. |
 | `code_needed` | 8 | The site asked for a code, but no setup key is saved. Add it with `edit`. |
 | `unclear` | 8 | Everything was sent, but the page showed no clear result in time. Look at the page before you try again. |
 | `browser_unreachable` | 9 | No browser answered on that port. Start it with `--remote-debugging-port`, or correct `--port`. |
 | `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
 | `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
+| `key_refused` | 11 | The key did not accept this approval. The accounts were not changed. Try again with your fingerprint: older keys accept nothing else. If that fails too, this version cannot use the key. To start with an empty list, move the folder `~/Library/Application Support/agent-keyring` to another place, keep it, and run `add`. Do not delete anything in it. |
 | `damaged_account` | 11 | An account file was changed or is damaged, so none is opened. `edit <label>` fails with the same message for the damaged one. Delete it with `remove <label>`. If that fails too, `add` offers to start again. |
 
 `log` shows what happened before, and `doctor` finds problems with the setup.
