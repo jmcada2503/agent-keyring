@@ -110,7 +110,12 @@ import Testing
             label: "one", signInURL: "https://example.com/", username: "u", codeSelector: "#other")
         #expect(try tool.run("edit", "one").code == 2)
         tool.settings.form?.setupKey = Fake.setupKey
+        tool.settings.form?.codeSelector = "#\u{e9}"
         #expect(try tool.run("edit", "one").code == 0)
+        // The same letter for Swift, but another selector for the browser.
+        tool.settings.form?.setupKey = ""
+        tool.settings.form?.codeSelector = "#e\u{301}"
+        #expect(try tool.run("edit", "one").code == 2)
     }
 
     @Test func aLabelCanBeUsedOnlyOnce() throws {

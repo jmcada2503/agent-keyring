@@ -13,6 +13,7 @@ final class TerminalForm: AccountForm {
         "Test accounts only. Never save a personal account, a customer's account or a production password here: "
         + "an agent that controls the browser could still read a password while it is being typed."
     private let keyboard = STDIN_FILENO, screen = STDOUT_FILENO
+    private let writing = NSRecursiveLock()
     /// How the terminal was before the form opened.
     private var before = termios()
     private var draft = AccountDraft(), fields: [Field] = [], title = "", message = ""
@@ -21,6 +22,8 @@ final class TerminalForm: AccountForm {
     private var hidesTyping = false
     /// True between the marks that the terminal puts around pasted text.
     private var isPasting = false
+    /// A byte that was read too early.
+    private var nextByte: UInt8?
 
     var canAsk: Bool { isatty(keyboard) == 1 && isatty(screen) == 1 }
 
@@ -68,7 +71,7 @@ final class TerminalForm: AccountForm {
             Field(
                 title: "Sign-in page", value: \.signInURL,
                 hint: "The page with the username and password fields, https://…"),
-            Field(title: "Username", value: \.username, hint: ""),
+            Field(title: "Username", value: \.username, hint: editing ? keep : ""),
             Field(title: "Password", value: \.password, hint: editing ? keep : "", secret: true),
             Field(
                 title: "Authenticator setup key", value: \.setupKey,
@@ -121,6 +124,7 @@ final class TerminalForm: AccountForm {
             signal(number, SIG_IGN)  // it arrives below instead
             let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
             source.setEventHandler { [self] in
+                writing.lock()  // for ever, so that nothing is drawn on the normal screen
                 closeScreen()
                 signal(number, SIG_DFL)
                 kill(getpid(), number)
@@ -146,7 +150,9 @@ final class TerminalForm: AccountForm {
         let current = lines.count + (row < fields.count ? row : row + 1)
         for (i, field) in fields.enumerated() {
             let value = draft[keyPath: field.value]
-            let shown = (field.secret ? String(repeating: "•", count: value.count) : value).suffix(max(columns - 30, 10))
+            var shown = field.secret ? String(repeating: "•", count: value.count) : value
+            let room = max(columns - 30, 10)
+            if shown.count > room { shown = "…" + shown.suffix(room - 1) }
             let name = field.title.padding(toLength: 25, withPad: " ", startingAt: 0)
             lines.append("\(i == row ? selected : "") \(name)\(plain) \(shown)")
         }
@@ -169,7 +175,9 @@ final class TerminalForm: AccountForm {
         }
     }
 
-    private func write(_ text: String) { try? FileHandle(fileDescriptor: screen).write(contentsOf: Data(text.utf8)) }
+    private func write(_ text: String) {
+        writing.withLock { try? FileHandle(fileDescriptor: screen).write(contentsOf: Data(text.utf8)) }
+    }
 
     /// While this is on, macOS does not show the pressed keys to other apps. The window fields of macOS for passwords do the same.
     private func hideTyping(_ on: Bool) {
@@ -193,9 +201,15 @@ final class TerminalForm: AccountForm {
         case 21: return .clear  // Ctrl-U
         case 0..<32: return .other
         default:
-            // The first byte of a UTF-8 character says how many follow.
+            // The first byte of a UTF-8 character says how many follow. If some are missing, the next byte is another key.
             var bytes = [byte]
-            for _ in 1..<max((~byte).leadingZeroBitCount, 1) { if let next = readByte() { bytes.append(next) } }
+            while bytes.count < (~byte).leadingZeroBitCount, let next = readByte() {
+                guard next & 0xC0 == 0x80 else {
+                    nextByte = next
+                    break
+                }
+                bytes.append(next)
+            }
             let text = String(decoding: bytes, as: UTF8.self)
             return text.unicodeScalars.contains { $0.properties.generalCategory == .control } ? .other : .text(text)
         }
@@ -221,6 +235,10 @@ final class TerminalForm: AccountForm {
         return .cancel
     }
     private func readByte() -> UInt8? {
+        if let byte = nextByte {
+            nextByte = nil
+            return byte
+        }
         var byte: UInt8 = 0
         return read(keyboard, &byte, 1) == 1 ? byte : nil
     }

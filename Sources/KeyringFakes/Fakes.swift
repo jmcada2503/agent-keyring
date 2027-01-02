@@ -75,7 +75,8 @@ struct FakeSettings: Codable {
         let keys = FakeKeys()
         keys.config = config
         var app = AppEnvironment(
-            folder: URL(fileURLWithPath: settings.folder), keys: keys, form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),
+            folder: URL(fileURLWithPath: settings.folder), keys: keys,
+            form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),
             clock: ScriptedClock(config: config), screenLockName: settings.screenLockName, reasonToLock: { nil })
         app.backgroundArguments = ["--config", config.path]
         app.timing.noForm = 3.6
