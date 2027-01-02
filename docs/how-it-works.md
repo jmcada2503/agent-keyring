@@ -68,9 +68,10 @@ sequenceDiagram
 1. The command starts the background process with no environment variables, no open files and no terminal.
 2. The background process finds out who asked. It walks up from the process on the other end of the socket, and skips shells. The result is
    a name such as `claude (in iTerm2)`. A program can choose its own file name, so this is only a hint.
-3. It cleans the reason and the program name: no control characters, no invisible characters, no double quotation marks, and at most 120
-   characters. The prompt says first what you approve, then who asks, and last what the agent wrote. The program name and the reason are
-   in quotation marks. So they cannot look like a part of the prompt itself, and cannot push out of view what you approve.
+3. It cleans the reason and the program name. It keeps only letters, digits, spaces and simple punctuation, and at most 120 characters. It
+   removes invisible characters, double quotation marks, and letters that are known to look like them. The prompt says first what you
+   approve, then who asks, and last what the agent wrote. The program name and the reason are in quotation marks. So it is hard to make
+   them look like a part of the prompt itself, and they cannot push out of view what you approve.
 4. It refuses if a prompt is already open, if the pause after a refusal is not over, or if the saved key works without an approval. Such
    a key can only come from another program.
 5. macOS shows the prompt for up to one minute. Unlocking the Mac a moment ago does not count as an approval.
@@ -126,8 +127,9 @@ An account with an empty sign-in page is an account of an app. `copy` works only
 3. One second later, the process clears the clipboard. It cannot do it at once. For one paste, Chromium reads the clipboard twice, and
    [drops the paste if the clipboard changed in between](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc).
    Apps made with Electron contain the same engine.
-4. If nobody reads the text, the process clears the clipboard after 30 seconds, and a code as soon as it expires. It also does so when it locks. If the process is killed before anybody
-   read it, the promise is worth nothing. Only if it is killed by force in the second after a paste, the value stays.
+4. If nobody reads the text, the process clears the clipboard after 30 seconds, and a code as soon as it expires. It also does so when it
+   locks. If the process is killed before anybody read it, the promise is worth nothing. Only if it is killed by force in the second after
+   a paste, the value stays.
 
 Before it clears, it checks the change counter of the clipboard. If another program has written there, it does nothing.
 
@@ -136,8 +138,12 @@ writes.
 
 ## Encryption
 
-- The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the
-  Mac is unlocked, only on this Mac, and only after a fingerprint or the Mac password (`userPresence`).
+- The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the Mac is
+  unlocked, only on this Mac, and only after a fingerprint or the Mac password (`userPresence`).
+- A key made by an older version accepts only a fingerprint (`biometryCurrentSet`), and an update does not change it. After the Mac password,
+  the result is then `key_refused`. The accounts were not changed, so try again with the fingerprint. If that fails too, the key can no longer
+  be used, because the fingerprints changed or the key file is damaged, and the accounts cannot be opened. Only then, delete the file `key`
+  and run `agent-keyring add`, which offers to start again.
 - Each time an account is saved, the tool makes a new, temporary P-256 key. Two shared secrets are calculated: one from the temporary key and
   the Enclave key, and one from the Enclave key with itself. HKDF-SHA256 makes one key from both, and AES-256-GCM encrypts the account with
   it.
@@ -185,13 +191,15 @@ A background process that was never unlocked ends after about two minutes.
 ## Why it was made this way
 
 **Why a fingerprint or the Mac password?** So that it works on Macs without Touch ID, with a closed lid, and after you change your fingerprints.
-The price is that anybody who knows the Mac password can open the accounts. macOS asks for it in its own window, and the tool never sees it.
+If Touch ID is missing or turned off after too many wrong tries, macOS asks for the password right away. The price is that anybody who knows
+the Mac password can open the accounts. macOS asks for it in its own window, and the tool never sees it. If you allowed an Apple Watch to
+approve requests on this Mac, macOS may offer that too.
 
 **Why a form in the terminal?** The person is already there. It opens only in a real terminal, which agents normally do not have. An agent that
-makes its own terminal could fill it in, so whoever changes or removes the site of an account must enter
-its username, password and setup key again, and whoever changes the code field must enter the setup key again. While a
-secret is typed, secure keyboard entry of macOS is on, as in every password field. The form uses the terminal's second screen, so nothing of
-it stays in the scrollback.
+makes its own terminal could fill it in. So `edit` never shows the saved username, password or setup key; leaving them empty keeps them. To
+change or remove the site, all of them must be entered again, and for a new code field, the setup key. While a secret is typed, secure
+keyboard entry of macOS is on, as in every password field. The form uses the terminal's second screen, so nothing of it stays in the
+scrollback.
 
 **Why not the macOS keychain?** The part of the keychain that can demand an approval for each item is open only to programs with a signing
 identity from Apple, and this tool is built on your own Mac without one. The older kind of keychain is protected by your login password and is

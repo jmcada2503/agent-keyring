@@ -6,20 +6,34 @@ import Foundation
 enum Prompt {
     static func request(program: String, reason: String, minutes: Int) -> String {
         let said = plain(reason)
-        return text("let agents use ALL your saved test accounts for \(minutes) minutes", program: program)
+        let time = minutes == 1 ? "1 minute" : "\(minutes) minutes"
+        return text("let agents use ALL your saved test accounts for \(time)", program: program)
             + ".\n\n" + (said.isEmpty ? "The agent gave no reason" : "The agent wrote:\n“\(said)”")
     }
-    static func text(_ action: String, program: String) -> String {
+    static func account(_ verb: String, _ label: String, forApp: Bool = false, program: String) -> String {
+        text("\(verb) \(forApp ? appAccount(label) : "the test account “\(name(label))”")", program: program)
+    }
+    /// What the person must know about an account without a sign-in page. The label comes last, because others may have chosen it.
+    static func appAccount(_ label: String) -> String {
+        "an app account. Agents can copy and read its username, password and codes. Label: “\(name(label))”"
+    }
+    /// A second limit, because one visible letter can consist of many parts.
+    private static func name(_ label: String) -> String { String(plain(label).unicodeScalars.prefix(160)) }
+    private static func text(_ action: String, program: String) -> String {
         "\(action).\nAsked by “\(plain(program))”"
     }
-    /// Keeps letters, digits, spaces and simple punctuation, so that no text can look like the end of a quotation.
+    /// Keeps letters, digits, spaces and simple punctuation, so that it is hard to imitate the end of a quotation.
+    /// The patterns look at single code points: one Swift `Character` can hide a quotation mark behind a letter.
     static func plain(_ text: String) -> String {
-        CleanText.clean(text, limit: 120)
-            .filter { ($0.isLetter || $0.isNumber || " .,:;!?'’()/-_+&@#%=…".contains($0)) && !"ʺˮ".contains($0) }
-            // Two apostrophes look like a quotation mark.
-            .replacingOccurrences(of: "['’ʼʹ]{2,}", with: "’", options: .regularExpression)
-            // A pile of accents on one letter would cover the lines above it. No common language needs more than four.
-            .replacingOccurrences(of: #"(\p{M}{4})\p{M}+"#, with: "$1", options: .regularExpression)
+        let rules = [
+            (#"[^\p{L}\p{Mn}\p{Mc}\p{N}\s.,:;!?'’()/\-_+&@#%=…]|\p{DI}"#, ""),  // all the rest, and what is invisible
+            (#"[\u02B0-\u02FFꞋꞌߴߵ]"#, ""),  // letters that look like an apostrophe or a quotation mark
+            (#"(?<![\p{L}\p{M}])\p{M}+"#, ""),  // accents without a letter
+            ("['’]{2,}", "’"),  // two apostrophes look like a quotation mark
+            (#"(\p{M}{6})\p{M}+"#, "$1"),  // a pile of accents would cover the lines above
+        ]
+        let kept = rules.reduce(text) { $0.replacingOccurrences(of: $1.0, with: $1.1, options: .regularExpression) }
+        return CleanText.clean(kept, limit: 120)
     }
 }
 

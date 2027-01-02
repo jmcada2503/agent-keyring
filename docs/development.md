@@ -125,7 +125,8 @@ The tests cannot do these things, because they need a person, the real Secure En
 `SecureEnclaveKeys`, `SystemEvents`, `SessionProcess`, `ApprovalPrompt` or `Hardening`, with the installed program and a made-up account:
 
 1. `agent-keyring doctor` shows only `ok`.
-2. `add` asks for approval, and the account appears in `list`. Try it once with the fingerprint and once with the Mac password.
+2. `add` asks for approval, and the account appears in `list`. Try it once with the fingerprint and once with the Mac password
+   (**Use Password…**), and once with the lid closed, if you have a second screen.
 3. `request` shows the right program and time in the prompt, and the reason in its own paragraph. Look at it with the fingerprint and with
    the Mac password. After the approval, `status` says that it is unlocked.
 4. Press **Refuse**. The next `request` must wait.

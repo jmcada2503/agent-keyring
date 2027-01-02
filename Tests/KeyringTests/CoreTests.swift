@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import Testing
 @testable import KeyringCore
 @testable import KeyringFakes
@@ -237,6 +238,7 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         try vault.start()
         keys.unprotected = true
         #expect(throws: KeyringError.unprotectedKey) { try vault.unlock(reason: "x") }
+        #expect(vault.reasonToStartAgain() == .unprotectedKey)
     }
 
     @Test func aDamagedKeyIsExplainedAndICanStartAgain() throws {
@@ -253,10 +255,37 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         #expect(try vault.labels().count == 1)
     }
 
+    /// Keys of older versions accept only a fingerprint. After the Mac password, nobody may be told to delete good accounts.
+    @Test func aKeyThatDoesNotAcceptTheApprovalIsNotADamagedAccount() throws {
+        let keys = FakeKeys()
+        let vault = Vault(folder: temporaryFolder(), keys: keys)
+        try vault.start()
+        try vault.save(sampleAccount(), with: vault.unlock(reason: "x"))
+        keys.acceptsApproval = false
+        #expect(throws: KeyringError.keyRefused) { try vault.unlock(reason: "x") }
+        #expect(vault.reasonToStartAgain() == nil)
+        keys.acceptsApproval = true
+        #expect(try vault.openAll(with: vault.unlock(reason: "x")).count == 1)
+    }
+
     /// The real key of this Mac's Secure Enclave. It is not saved, and no prompt appears.
     @Test(.enabled(if: SecureEnclaveKeys.isAvailable)) func theRealKeyNeedsAPerson() throws {
         let keys = SecureEnclaveKeys()
         #expect(try !keys.worksWithoutApproval(keys.createKey()))
+    }
+    @Test func theRealKeyAcceptsAFingerprintOrTheMacPassword() throws {
+        func rule(_ who: SecAccessControlCreateFlags) -> SecAccessControl? {
+            SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, [.privateKeyUsage, who], nil)
+        }
+        #expect(try SecureEnclaveKeys.accessControl() == rule(.userPresence))
+        #expect(rule(.userPresence) != rule(.biometryCurrentSet))  // so the comparison means something
+    }
+    @Test(arguments: [
+        (LAError.userCancel, KeyringError.refused), (.authenticationFailed, .refused), (.systemCancel, .noAnswer),
+        (.appCancel, .noAnswer), (.passcodeNotSet, .approvalUnavailable), (.notInteractive, .approvalUnavailable),
+    ])
+    func answersOfMacOSAreUnderstood(code: LAError.Code, result: KeyringError) {
+        #expect(SecureEnclaveKeys.translate(LAError(code)) == result)
     }
 
     @Test(arguments: ["", "   ", "a\nb", "a\u{1b}[2J", String(repeating: "x", count: 81), "a\u{202e}b"])
@@ -379,14 +408,17 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
                 """)
     }
     @Test func changingAnAccountSaysWhatAndWhoAsks() {
-        let text = Prompt.text("delete the test account “demo admin”", program: "claude (in iTerm2)")
+        let text = Prompt.account("delete", "demo admin", program: "claude (in iTerm2)")
         #expect(text == "delete the test account “demo admin”.\nAsked by “claude (in iTerm2)”")
+    }
+    @Test func oneMinuteIsNotPlural() {
+        #expect(Prompt.request(program: "claude", reason: "x", minutes: 1).contains("accounts for 1 minute.\n"))
     }
     @Test func saysThatThereIsNoReason() {
         let text = Prompt.request(program: "claude", reason: "”\n", minutes: 60)
         #expect(text.hasSuffix("\nAsked by “claude”.\n\nThe agent gave no reason"))
     }
-    @Test(arguments: ["राष्ट्रीय स्त्री", "Tiếng Việt", "Tiê\u{301}ng Viê\u{323}t", "ที่นี่", "שָׁלוֹם", "日本語のページ", "l’été, it's"])
+    @Test(arguments: ["राष्ट्रीय स्त्री", "လျှို့ဝှက်", "Tiếng Việt", "Tiê\u{301}ng Viê\u{323}t", "ที่นี่", "שָׁלוֹם", "日本語のページ", "l’été, it's"])
     func keepsNormalLanguages(text: String) {
         #expect(Prompt.plain(text) == text)
     }

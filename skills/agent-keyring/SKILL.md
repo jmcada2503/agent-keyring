@@ -12,7 +12,8 @@ fingerprint or their Mac password.
 
 1. Use a Chromium browser that runs with a remote debugging port, and know its port. If you start one, give it its own profile folder:
    `--remote-debugging-port=9333 --user-data-dir=<folder>`.
-2. Find the account: `agent-keyring list --json`. This also works while locked. If no label clearly fits, ask the person which one to use.
+2. Find the account: `agent-keyring list --json`. This also works while locked. If the list is empty, ask the person to
+   run `agent-keyring add`. If no label clearly fits, ask the person which one to use.
 3. Check the state: `agent-keyring status --json`.
 4. If `unlocked` is false, ask once:
    `agent-keyring request --reason "<what you will do, and on which site>" --json`.
@@ -20,7 +21,7 @@ fingerprint or their Mac password.
 5. Sign in: `agent-keyring login "<label>" --port <port> --json`. Write the label exactly as `list` shows it. The command uses an open tab
    of that site with a sign-in form, or opens the saved sign-in page in a new tab. Do not touch the tab while it runs.
 6. `"result":"signed_in"` means it worked. Go on in that tab.
-7. Run `agent-keyring lock` when you no longer need to sign in.
+7. When you are finished, run `agent-keyring lock`, also if you gave up.
 
 `login` can take up to two minutes. Give `request` and `login` enough time, and do not stop them early.
 
@@ -49,9 +50,11 @@ the app that the account is for. `website_account` means that the account is for
 |---|---|
 | `locked` | Run `request`. |
 | `refused` | Stop, and tell the person what you could not do. |
-| `no_answer`, `wait_after_refusal` | Tell the person that you need their approval. Wait for their answer before you ask again. |
+| `no_answer` | Tell the person that you need their approval. Wait for their answer before you ask again. |
+| `wait_after_refusal` | Wait `seconds_to_wait` seconds. Then ask again only if the person agreed. |
 | `no_form` | The browser may already be signed in. Look at the page. If it is not, the saved address may be wrong: tell the person. |
 | `rejected_password`, `rejected_code` | Do not try again. Tell the person. They can correct the account with `agent-keyring edit "<label>"`. |
+| `unclear` | Look at the page before you try again. You may be signed in. |
 | `too_many_failures` | Tell the person. Do not use `lock` and `request` to get more tries. |
 | `browser_unreachable` | Start the browser with a debugging port, or correct `--port`. |
 | `unknown_label` | Run `list` and use a label from there. |

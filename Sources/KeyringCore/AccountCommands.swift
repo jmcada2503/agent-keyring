@@ -3,12 +3,9 @@ import Foundation
 /// add, edit and remove. Each one needs an approval, and locks the tool afterwards, so that the unlocked copy is never out of date.
 extension App {
     private var refusals: RefusalLimit { RefusalLimit(file: app.file("refusals")) }
-    private func prompt(_ what: String) throws -> OpenVault {
-        try PromptGate.ask(app, vault, refusals, reason: Prompt.text(what, program: Program.describe(getppid())))
-    }
-    /// What the person must know about an account without a sign-in page. The label comes last, because others may have chosen it.
-    private func appAccount(_ label: String) -> String {
-        "an app account. Agents can copy and read its username, password and codes. Label: “\(Prompt.plain(label))”"
+    private func prompt(_ verb: String, _ label: String, forApp: Bool = false) throws -> OpenVault {
+        let text = Prompt.account(verb, label, forApp: forApp, program: Program.describe(getppid()))
+        return try PromptGate.ask(app, vault, refusals, reason: text)
     }
     private func note(_ event: String, _ label: String?) {
         ActivityLog(file: app.file("log")).add(LogEntry(event: event, program: Program.describe(getppid()), label: label))
@@ -30,8 +27,7 @@ extension App {
             defer { account.wipe() }
             guard try !vault.labels().contains(account.label) else { throw KeyringError.labelTaken }
             forApp = account.origin == nil
-            let open = try prompt(
-                "save " + (forApp ? appAccount(account.label) : "the test account “\(Prompt.plain(account.label))”"))
+            let open = try prompt("save", account.label, forApp: forApp)
             defer { open.close() }
             try vault.save(account, with: open)
             label = account.label
@@ -39,18 +35,17 @@ extension App {
         guard saved else { throw KeyringError.cancelled }
         note("added", label)
         try lock()
-        print("Saved \(forApp ? appAccount(label) : "“\(label)”"). The tool is locked. Reminder: test accounts only.")
+        print("Saved \(forApp ? Prompt.appAccount(label) : "“\(label)”"). The tool is locked. Reminder: test accounts only.")
     }
 
     func edit(_ label: String) throws {
         guard app.form.canAsk else { throw KeyringError.terminalNeeded }
         guard try vault.labels().contains(label) else { throw KeyringError.unknownLabel }
-        let open = try prompt("change the test account “\(Prompt.plain(label))”")
+        let open = try prompt("change", label)
         defer { open.close() }
         let old = try vault.open(label, with: open)
         defer { old.wipe() }
-        let draft = AccountDraft(
-            label: label, signInURL: old.signInURL, username: old.username, codeSelector: old.codeSelector ?? "")
+        let draft = AccountDraft(label: label, signInURL: old.signInURL, codeSelector: old.codeSelector ?? "")
         var forApp = false
         let saved = try app.form.run(draft, editing: true) { new in
             var new = new
@@ -59,22 +54,24 @@ extension App {
             defer { account.wipe() }
             forApp = account.origin == nil
             // The first approval came before the form, so it did not say this.
-            if forApp, old.origin != nil { try prompt("change a website account into " + appAccount(label)).close() }
+            if forApp, old.origin != nil { try prompt("change a website account into", label, forApp: true).close() }
             try vault.save(account, with: open)
         }
         guard saved else { throw KeyringError.cancelled }
         note("changed", label)
         try lock()
-        print("Changed \(forApp ? appAccount(label) : "“\(label)”"). The tool is locked.")
+        print("Changed \(forApp ? Prompt.appAccount(label) : "“\(label)”"). The tool is locked.")
     }
 
     static func account(_ d: AccountDraft, old: Account?) throws -> Account {
         if let old {
-            // An agent could fill in the form too. So whoever changes where a saved secret is typed must know that secret. The same is
-            // true for a website account that becomes an app account, because that one can be copied.
+            // An agent could fill in the form too. So no saved value may go to another site, or to an app account, which can be copied,
+            // and no code to another field.
             let newSite = try Account.origin(of: d.signInURL) != old.origin
-            let newCodeField = d.codeSelector != old.codeSelector ?? ""
-            if newSite && d.password.isEmpty || (newSite || newCodeField) && old.setupKey != nil && d.setupKey.isEmpty {
+            let newCodeField = !d.codeSelector.utf8.elementsEqual((old.codeSelector ?? "").utf8)
+            if newSite && (d.username.isEmpty || d.password.isEmpty)
+                || (newSite || newCodeField) && old.setupKey != nil && d.setupKey.isEmpty
+            {
                 throw KeyringError.secretsNeededAgain
             }
         }
@@ -83,13 +80,13 @@ extension App {
             try d.setupKey.isEmpty
             ? old?.setupKey.map { SetupKey(raw: SecretBytes(bytes: $0.raw.data)) } : SetupKey(d.setupKey)
         return try Account(
-            label: d.label, signInURL: d.signInURL, username: d.username, password: password, setupKey: key,
-            codeSelector: d.codeSelector)
+            label: d.label, signInURL: d.signInURL, username: d.username.isEmpty ? old?.username ?? "" : d.username,
+            password: password, setupKey: key, codeSelector: d.codeSelector)
     }
 
     func remove(_ label: String) throws {
         guard try vault.labels().contains(label) else { throw KeyringError.unknownLabel }
-        try prompt("delete the test account “\(Prompt.plain(label))”").close()
+        try prompt("delete", label).close()
         try vault.remove(label)
         note("removed", label)
         try lock()

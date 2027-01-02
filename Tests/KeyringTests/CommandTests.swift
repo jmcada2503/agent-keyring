@@ -77,6 +77,23 @@ import Testing
         #expect(try tool.run("list").out == "two\n")
     }
 
+    /// The way out that the message of `key_refused` describes, for a key that can never be used again.
+    @Test func afterARefusingKeyIsDeletedAddOffersToStartAgain() throws {
+        let tool = Tool()
+        try tool.add("one")
+        tool.settings.answer = "key_refused"
+        tool.settings.startAgain = true
+        tool.settings.form = .init(
+            label: "two", signInURL: "https://example.com/", username: "u", password: "p", setupKey: "")
+        #expect(try tool.run("add").code == 11)
+        #expect(try tool.run("list").out == "one\n")
+        try FileManager.default.removeItem(at: tool.folder.appendingPathComponent("key"))
+        tool.settings.answer = nil
+        #expect(try tool.run("add").code == 0)
+        #expect(try tool.run("list").out == "two\n")
+        #expect(try tool.run("request", "--reason", "x", "--json").result == "unlocked")
+    }
+
     @Test func editKeepsSecretsThatWereLeftEmptyAndRemoveDeletes() throws {
         let tool = Tool()
         try tool.add("one")
@@ -94,12 +111,15 @@ import Testing
         #expect(try tool.run("list").out == "")
     }
 
-    /// Otherwise an agent that got `edit` approved could point a saved password at another site.
-    @Test func movingAnAccountToAnotherSiteNeedsThePasswordAgain() throws {
+    /// Otherwise an agent that got `edit` approved could send the saved values to another site.
+    @Test(arguments: ["username", "password", "setup key", "nothing"])
+    func movingAnAccountToAnotherSiteNeedsEverythingAgain(_ missing: String) throws {
         let tool = Tool()
         try tool.add("one")
-        tool.settings.form = .init(label: "one", signInURL: "https://evil.test/", username: "u2", password: "", setupKey: "")
-        #expect(try tool.run("edit", "one").code == 2)
+        tool.settings.form = .init(
+            label: "one", signInURL: "https://evil.test/", username: missing == "username" ? "" : "u2",
+            password: missing == "password" ? "" : "p2", setupKey: missing == "setup key" ? "" : Fake.setupKey)
+        #expect(try tool.run("edit", "one").code == (missing == "nothing" ? 0 : 2))
     }
 
     /// Otherwise it could choose the field that gets the one-time code.
@@ -110,7 +130,12 @@ import Testing
             label: "one", signInURL: "https://example.com/", username: "u", codeSelector: "#other")
         #expect(try tool.run("edit", "one").code == 2)
         tool.settings.form?.setupKey = Fake.setupKey
+        tool.settings.form?.codeSelector = "#\u{e9}"
         #expect(try tool.run("edit", "one").code == 0)
+        // The same letter for Swift, but another selector for the browser.
+        tool.settings.form?.setupKey = ""
+        tool.settings.form?.codeSelector = "#e\u{301}"
+        #expect(try tool.run("edit", "one").code == 2)
     }
 
     @Test func aLabelCanBeUsedOnlyOnce() throws {

@@ -7,21 +7,26 @@ final class TerminalForm: AccountForm {
         let title: String, value: WritableKeyPath<AccountDraft, String>, hint: String
         var secret = false
     }
-    private enum Key { case text(String), next, back, erase, clear, cancel, other }
+    private enum Key { case text(String), enter, next, back, erase, clear, cancel, other }
 
-    private static let warning = [
-        "Test accounts only. Never save a personal account, a customer's account or a",
-        "production password here: an agent that controls the browser could still read",
-        "a password while it is being typed. An account without a sign-in page is for an app:",
-        "agents can copy its username, password and codes, and read them.",
-    ]
-    private let terminal = STDIN_FILENO
+    private static let warning =
+        "Test accounts only. Never save a personal account, a customer's account or a production password here: "
+        + "an agent that controls the browser could still read a password while it is being typed. "
+        + "An account without a sign-in page is for an app: agents can copy its username, password and codes, and read them."
+    private let keyboard = STDIN_FILENO, screen = STDOUT_FILENO
+    private let writing = NSRecursiveLock()
+    /// How the terminal was before the form opened.
+    private var before = termios()
     private var draft = AccountDraft(), fields: [Field] = [], title = "", message = ""
     /// The selected row. The one after the last field is Save.
     private var row = 0
     private var hidesTyping = false
+    /// True between the marks that the terminal puts around pasted text.
+    private var isPasting = false
+    /// A byte that was read too early.
+    private var nextByte: UInt8?
 
-    var canAsk: Bool { isatty(terminal) == 1 }
+    var canAsk: Bool { isatty(keyboard) == 1 && isatty(screen) == 1 }
 
     func run(_ draft: AccountDraft, editing: Bool, save: (AccountDraft) throws -> Void) -> Bool {
         self.draft = draft
@@ -30,16 +35,12 @@ final class TerminalForm: AccountForm {
         row = 0
         message = ""
 
-        var before = termios()
-        tcgetattr(terminal, &before)
-        var raw = before
-        cfmakeraw(&raw)
-        tcsetattr(terminal, TCSAFLUSH, &raw)
-        write("\u{1b}[?1049h\u{1b}[?7l")  // second screen, no line wrapping
+        openScreen()
+        let signals = closeScreenWhenStopped()
         defer {
             hideTyping(false)
-            write("\u{1b}[?7h\u{1b}[?1049l")
-            tcsetattr(terminal, TCSAFLUSH, &before)
+            closeScreen()
+            signals.forEach { $0.cancel() }
         }
 
         while true {
@@ -47,8 +48,8 @@ final class TerminalForm: AccountForm {
             switch readKey() {
             case .cancel: return false
             case .back: row = max(row - 1, 0)
-            case .next where row < fields.count: row += 1
-            case .next: if trySaving(save) { return true }
+            case .enter where row == fields.count: if trySaving(save) { return true }
+            case .next, .enter: row = min(row + 1, fields.count)
             case .text(let text): change { $0 += text }
             case .erase: change { $0 = String($0.dropLast()) }
             case .clear: change { $0 = "" }
@@ -71,7 +72,7 @@ final class TerminalForm: AccountForm {
             Field(
                 title: "Sign-in page", value: \.signInURL,
                 hint: "The page with the username and password fields, https://… Empty for an app."),
-            Field(title: "Username", value: \.username, hint: ""),
+            Field(title: "Username", value: \.username, hint: editing ? keep : ""),
             Field(title: "Password", value: \.password, hint: editing ? keep : "", secret: true),
             Field(
                 title: "Authenticator setup key", value: \.setupKey,
@@ -100,34 +101,72 @@ final class TerminalForm: AccountForm {
             return true
         } catch {
             message = (error as? KeyringError ?? .internalError).message
-            tcflush(terminal, TCIFLUSH)  // keys pressed while saving
+            tcflush(keyboard, TCIFLUSH)  // keys pressed while saving
             return false
         }
     }
 
     // MARK: The screen
 
+    private func openScreen() {
+        tcgetattr(keyboard, &before)
+        var raw = before
+        cfmakeraw(&raw)
+        tcsetattr(keyboard, TCSAFLUSH, &raw)
+        write("\u{1b}[?1049h\u{1b}[?7l\u{1b}[?2004h")  // second screen, no line wrapping, marks around pasted text
+    }
+    private func closeScreen() {
+        write("\u{1b}[?2004l\u{1b}[?7h\u{1b}[?1049l")
+        tcsetattr(keyboard, TCSAFLUSH, &before)
+    }
+    /// Another program can end this one. The terminal must work again then, too.
+    private func closeScreenWhenStopped() -> [DispatchSourceSignal] {
+        [SIGTERM, SIGHUP, SIGINT].map { number in
+            signal(number, SIG_IGN)  // it arrives below instead
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
+            source.setEventHandler { [self] in
+                writing.lock()  // for ever, so that nothing is drawn on the normal screen
+                closeScreen()
+                signal(number, SIG_DFL)
+                kill(getpid(), number)
+            }
+            source.setCancelHandler { signal(number, SIG_DFL) }
+            source.resume()
+            return source
+        }
+    }
+
     private func draw() {
         hideTyping(row < fields.count && fields[row].secret)
         var size = winsize()
-        _ = ioctl(terminal, UInt(TIOCGWINSZ), &size)
-        let room = max(Int(size.ws_col), 60) - 30
+        _ = ioctl(screen, UInt(TIOCGWINSZ), &size)
+        let rows = size.ws_row > 0 ? Int(size.ws_row) : 24
+        let columns = size.ws_col > 0 ? Int(size.ws_col) : 80
         let (bold, dim, selected, plain) = ("\u{1b}[1m", "\u{1b}[2m", "\u{1b}[7m", "\u{1b}[0m")
-        let rememberCursor = "\u{1b}7"
+        func paragraph(_ text: String, _ style: String = "") -> [String] {
+            Self.wrap(text, min(columns, 78)).map { style + $0 + plain } + [""]
+        }
 
-        var lines = ["\(bold)Agent Keyring: \(title)\(plain)", ""] + Self.warning + [""]
+        var lines = ["\(bold)Agent Keyring: \(title)\(plain)", ""] + paragraph(Self.warning)
+        let current = lines.count + (row < fields.count ? row : row + 1)
         for (i, field) in fields.enumerated() {
             let value = draft[keyPath: field.value]
-            let shown = String((field.secret ? String(repeating: "•", count: value.count) : value).suffix(room))
+            var shown = field.secret ? String(repeating: "•", count: value.count) : value
+            let room = max(columns - 30, 10)
+            if shown.count > room { shown = "…" + shown.suffix(room - 1) }
             let name = field.title.padding(toLength: 25, withPad: " ", startingAt: 0)
-            lines.append(i == row ? "\(selected) \(name)\(plain) \(shown)\(rememberCursor)" : " \(name) \(shown)")
+            lines.append("\(i == row ? selected : "") \(name)\(plain) \(shown)")
         }
-        lines += ["", row == fields.count ? "\(selected) Save \(plain)\(rememberCursor)" : " Save ", ""]
-        lines += [dim + (row < fields.count ? fields[row].hint : "Press Enter to save.") + plain, ""]
-        lines += [dim + "Enter or ↓: next   ↑: back   Ctrl-U: clear the field   Esc: cancel" + plain, ""]
-        lines += Self.wrap(message, 76)
-        // Clear, draw, and go back to the remembered cursor.
-        write("\u{1b}[H\u{1b}[2J" + lines.joined(separator: "\r\n") + "\u{1b}8")
+        lines += ["", "\(row == fields.count ? selected : "") Save \(plain)", ""]
+        lines += paragraph(row < fields.count ? fields[row].hint : "Press Enter to save.", dim)
+        lines += paragraph("Enter or ↓: next · ↑: back · Ctrl-U: clear the field · Esc: cancel", dim)
+        lines += paragraph(message)
+
+        // A small terminal shows the end, or what follows the selected line.
+        let top = max(min(lines.count - rows, current), 0)
+        let visible = lines[top...].prefix(rows).joined(separator: "\r\n")
+        // The selected line comes last, so that the cursor stays behind it.
+        write("\u{1b}[H\u{1b}[2J\(visible)\u{1b}[\(current - top + 1);1H\(lines[current])")
     }
 
     private static func wrap(_ text: String, _ width: Int) -> [String] {
@@ -137,7 +176,9 @@ final class TerminalForm: AccountForm {
         }
     }
 
-    private func write(_ text: String) { try? FileHandle(fileDescriptor: terminal).write(contentsOf: Data(text.utf8)) }
+    private func write(_ text: String) {
+        writing.withLock { try? FileHandle(fileDescriptor: screen).write(contentsOf: Data(text.utf8)) }
+    }
 
     /// While this is on, macOS does not show the pressed keys to other apps. The window fields of macOS for passwords do the same.
     private func hideTyping(_ on: Bool) {
@@ -151,37 +192,55 @@ final class TerminalForm: AccountForm {
     private func readKey() -> Key {
         guard let byte = readByte() else { return .cancel }  // the terminal was closed
         switch byte {
+        case 27: return readEscape()
+        // A pasted line break must not go to the next field: the rest of a secret could then be read there.
+        case 0..<32 where isPasting: return .other
         case 3: return .cancel  // Ctrl-C
-        case 9, 10, 13: return .next  // Tab, Enter
+        case 9: return .next  // Tab
+        case 10, 13: return .enter
         case 8, 127: return .erase
         case 21: return .clear  // Ctrl-U
-        case 27: return readEscape()
         case 0..<32: return .other
         default:
-            // The first byte of a UTF-8 character says how many follow.
+            // The first byte of a UTF-8 character says how many follow. If some are missing, the next byte is another key.
             var bytes = [byte]
-            for _ in 1..<max((~byte).leadingZeroBitCount, 1) { if let next = readByte() { bytes.append(next) } }
+            while bytes.count < (~byte).leadingZeroBitCount, let next = readByte() {
+                guard next & 0xC0 == 0x80 else {
+                    nextByte = next
+                    break
+                }
+                bytes.append(next)
+            }
             let text = String(decoding: bytes, as: UTF8.self)
             return text.unicodeScalars.contains { $0.properties.generalCategory == .control } ? .other : .text(text)
         }
     }
-    /// The Esc key sends one byte. Arrow keys send the same byte and then more.
+    /// The Esc key sends one byte. Arrow keys and the marks around pasted text start with the same byte.
     private func readEscape() -> Key {
-        var input = pollfd(fd: terminal, events: Int16(POLLIN), revents: 0)
-        guard poll(&input, 1, 50) > 0 else { return .cancel }
-        guard let kind = readByte(), kind == UInt8(ascii: "[") || kind == UInt8(ascii: "O") else { return .other }
+        var input = pollfd(fd: keyboard, events: Int16(POLLIN), revents: 0)
+        guard poll(&input, 1, 50) > 0, let kind = readByte() else { return .cancel }
+        if kind == 27 { return readEscape() }  // Option with an arrow key, in some terminals
+        guard kind == UInt8(ascii: "[") || kind == UInt8(ascii: "O") else { return .other }
+        var number = ""
         while let byte = readByte() {
             switch byte {
             case UInt8(ascii: "A"), UInt8(ascii: "Z"): return .back  // ↑, Shift-Tab
             case UInt8(ascii: "B"): return .next  // ↓
-            case 0x40...0x7E: return .other
-            default: continue
+            case 0x40...0x7E:
+                if number == "200" { isPasting = true }
+                if number == "201" { isPasting = false }
+                return .other
+            default: number.unicodeScalars.append(UnicodeScalar(byte))
             }
         }
         return .cancel
     }
     private func readByte() -> UInt8? {
+        if let byte = nextByte {
+            nextByte = nil
+            return byte
+        }
         var byte: UInt8 = 0
-        return read(terminal, &byte, 1) == 1 ? byte : nil
+        return read(keyboard, &byte, 1) == 1 ? byte : nil
     }
 }

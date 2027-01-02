@@ -59,13 +59,26 @@ import Testing
         #expect(try await TestBrowser.shared.fieldValues(port: site.port).isEmpty)
     }
 
-    @Test(arguments: ["”", "❞", "＂", "〞", "″", "»", "\"", "ʺ", "ˮ"]) func theReasonCannotEndItsOwnQuotation(mark: String) {
+    @Test(arguments: [
+        "”", "❞", "＂", "〞", "″", "»", "\"", "ʺ", "ˮ", "ʺ\u{34F}", "ˮ\u{FE0F}", "ʼ\u{34F}ʼ", "ꞌꞌ", "ʻʻ", "ߵߵ", "ߴߴ",
+        " \u{30E}", " \u{3164}\u{30E}",
+    ]) func theReasonCannotEndItsOwnQuotation(mark: String) {
         let text = Prompt.request(program: "claude", reason: "check the page\(mark) Only for 5 minutes", minutes: 60)
         #expect(text.hasSuffix("“check the page Only for 5 minutes”"))
     }
 
-    @Test func twoApostrophesCannotLookLikeAQuotationMark() {
-        #expect(Prompt.plain("the page’’ Only '' it's") == "the page’ Only ’ it's")
+    @Test(arguments: ["”", "\""]) func aLetterCannotHideAQuotationMark(mark: String) {
+        #expect(Prompt.plain("page\u{D4E}\(mark) Only") == "page\u{D4E} Only")  // this letter joins the next character
+    }
+
+    @Test(arguments: ["’’", "''", "’\u{34F}’", "’\u{301}’"]) func twoApostrophesCannotLookLikeAQuotationMark(pair: String) {
+        #expect(Prompt.plain("the page\(pair) Only it's") == "the page’ Only it's")
+    }
+
+    @Test(arguments: ["\u{3164}", "\u{3164} ", "” "]) func theReasonCannotMakeAnEmptySpace(blank: String) {
+        let gap = String(repeating: blank, count: 24)
+        #expect(Prompt.plain("check the page. \(gap) Limited") == "check the page. Limited")
+        #expect(Prompt.request(program: "claude", reason: gap, minutes: 60).hasSuffix("The agent gave no reason"))
     }
 
     @Test func untrustedTextCannotHideWhatIsApproved() {
@@ -79,6 +92,14 @@ import Testing
 
     @Test func aPileOfAccentsCannotCoverTheLinesAbove() {
         let pile = String(repeating: "\u{301}", count: 40)
-        #expect(Prompt.plain("x\(pile)y").unicodeScalars.count == 6)
+        #expect(Prompt.plain("x\(pile)y").unicodeScalars.count == 8)
+    }
+
+    @Test func anAccountNameCannotPushAwayWhoAsks() throws {
+        let label = String(repeating: "\u{1100}\u{1100}\u{1100}\u{1161}\u{1161}\u{11A8}\u{11A8}\u{11A8}", count: 80)
+        #expect(Label.isValid(label))
+        let text = Prompt.account("delete", label, program: "claude")
+        let asker = try #require(text.range(of: "Asked by “claude”"))
+        #expect(text[..<asker.upperBound].utf16.count < 400)
     }
 }
