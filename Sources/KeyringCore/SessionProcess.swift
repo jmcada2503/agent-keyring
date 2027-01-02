@@ -1,6 +1,6 @@
 import Foundation
 
-/// The background process: asks the person, keeps the accounts in memory for the hour, and signs in when asked.
+/// The background process: asks the person, keeps the accounts in memory for the hour, and signs in or copies when asked.
 /// It ends itself when it locks, so nothing stays in memory.
 final class SessionProcess {
     private let app: AppEnvironment
@@ -13,6 +13,8 @@ final class SessionProcess {
     private let listener: Int32
 
     private let loginTurn = NSLock()
+    private let clipboardTurn = NSLock()
+    private var copied: OncePaste?
     private let promptTurn = NSLock()
     private let endOnce = NSLock()
     private let checkTurn = NSLock()
@@ -95,6 +97,8 @@ final class SessionProcess {
         endOnce.lock()  // never unlocked: the process ends here
         let wasUnlocked = session.isUnlocked || session.whyLocked != nil
         session.lock()
+        clipboardTurn.lock()  // never unlocked either, so nothing can be copied after this
+        copied?.remove()
         unlink(app.file("socket").path)
         if wasUnlocked { log.add(LogEntry(event: "locked", reason: reason)) }
         _exit(0)
@@ -123,6 +127,8 @@ final class SessionProcess {
             if !reply.ok, reply.result != KeyringError.promptOpen.rawValue { end("not unlocked") }
         case "login":
             send(login(request, program), to: fd)
+        case "copy":
+            send(copy(request, program), to: fd)
         default:
             send(.failure(.usage), to: fd)
         }
@@ -171,20 +177,17 @@ final class SessionProcess {
 
     private func login(_ request: Request, _ program: String) -> Reply {
         guard let label = request.label, let port = request.port, (1...65535).contains(port) else { return .failure(.usage) }
-        loginTurn.lock()  // one sign-in at a time
+        loginTurn.lock()  // one sign-in or copy at a time
         defer { loginTurn.unlock() }
         if let reason = reasonToLock() { end(reason) }
 
         var outcome = SignIn.Outcome()
         do {
             let account = try session.account(label)
-            let signIn = SignIn(account: account, port: port, session: session, ledger: ledger, timing: app.timing)
-            let done = DispatchSemaphore(value: 0)
-            Task.detached {
-                outcome = await signIn.run()
-                done.signal()
-            }
-            done.wait()
+            guard let site = account.origin else { throw KeyringError.appAccount }
+            let signIn = SignIn(
+                account: account, site: site, port: port, session: session, ledger: ledger, timing: app.timing)
+            outcome = try wait { await signIn.run() }
         } catch {
             outcome.error = error as? KeyringError ?? .internalError
         }
@@ -197,5 +200,61 @@ final class SessionProcess {
                 event: "login", program: program, label: CleanText.clean(label, limit: 80), origin: origin, path: path,
                 result: result))
         return Reply(ok: outcome.error == nil, result: result, origin: origin, path: path)
+    }
+    /// Runs asynchronous work to its end on this thread.
+    private func wait<T>(for work: @escaping () async throws -> T) throws -> T {
+        var result: Result<T, Error>!
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            do { result = .success(try await work()) } catch { result = .failure(error) }
+            done.signal()
+        }
+        done.wait()
+        return try result.get()
+    }
+
+    // MARK: copy
+
+    private func copy(_ request: Request, _ program: String) -> Reply {
+        guard let label = request.label, let credential = request.credential else { return .failure(.usage) }
+        loginTurn.lock()  // both use the next code
+        defer { loginTurn.unlock() }
+        if let reason = reasonToLock() { end(reason) }
+
+        var reply = Reply(ok: true, result: "copied")
+        do {
+            let account = try session.account(label)
+            // An agent can read what is on the clipboard, and it must never get the credentials of a website.
+            guard account.origin == nil else { throw KeyringError.websiteAccount }
+            let value = try value(of: credential, in: account)
+            var seconds = app.timing.copy
+            if credential == .code { seconds = min(seconds, TOTP.secondsLeft(at: Date().timeIntervalSince1970)) }
+            try DispatchQueue.main.sync { try putOnClipboard(value, for: seconds) }
+            reply.secondsToPaste = Int(seconds)
+        } catch {
+            reply = .failure(error as? KeyringError ?? .internalError)
+        }
+        log.add(
+            LogEntry(
+                event: "copy \(credential.rawValue)", program: program, label: CleanText.clean(label, limit: 80),
+                result: reply.result))
+        return reply
+    }
+
+    private func value(of credential: Credential, in account: Account) throws -> SecretBytes {
+        switch credential {
+        case .username: SecretBytes(account.username)
+        case .password: SecretBytes(bytes: account.password.data)
+        case .code: SecretBytes(try wait { [self] in try await ledger.nextCode(for: account, in: session) })
+        }
+    }
+
+    private func putOnClipboard(_ value: SecretBytes, for seconds: Double) throws {
+        clipboardTurn.lock()
+        defer { clipboardTurn.unlock() }
+        copied?.remove()
+        let new = OncePaste(value, on: app.clipboard())
+        copied = new
+        try new.offer(seconds: seconds)
     }
 }

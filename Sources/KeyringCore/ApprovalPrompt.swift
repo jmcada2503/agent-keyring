@@ -7,13 +7,18 @@ enum Prompt {
     static func request(program: String, reason: String, minutes: Int) -> String {
         let said = plain(reason)
         let time = minutes == 1 ? "1 minute" : "\(minutes) minutes"
-        return text("let agents sign in with ALL your saved test accounts for \(time)", program: program)
+        return text("let agents use ALL your saved test accounts for \(time)", program: program)
             + ".\n\n" + (said.isEmpty ? "The agent gave no reason" : "The agent wrote:\n“\(said)”")
     }
-    /// The name has a second limit, because one visible letter can consist of many parts.
-    static func account(_ verb: String, _ label: String, program: String) -> String {
-        text("\(verb) the test account “\(String(plain(label).unicodeScalars.prefix(160)))”", program: program)
+    static func account(_ verb: String, _ label: String, forApp: Bool = false, program: String) -> String {
+        text("\(verb) \(forApp ? appAccount(label) : "the test account “\(name(label))”")", program: program)
     }
+    /// What the person must know about an account without a sign-in page. The label comes last, because others may have chosen it.
+    static func appAccount(_ label: String) -> String {
+        "an app account. Agents can copy and read its username, password and codes. Label: “\(name(label))”"
+    }
+    /// A second limit, because one visible letter can consist of many parts.
+    private static func name(_ label: String) -> String { String(plain(label).unicodeScalars.prefix(160)) }
     private static func text(_ action: String, program: String) -> String {
         "\(action).\nAsked by “\(plain(program))”"
     }

@@ -11,7 +11,8 @@ final class TerminalForm: AccountForm {
 
     private static let warning =
         "Test accounts only. Never save a personal account, a customer's account or a production password here: "
-        + "an agent that controls the browser could still read a password while it is being typed."
+        + "an agent that controls the browser could still read a password while it is being typed. "
+        + "An account without a sign-in page is for an app: agents can copy its username, password and codes, and read them."
     private let keyboard = STDIN_FILENO, screen = STDOUT_FILENO
     private let writing = NSRecursiveLock()
     /// How the terminal was before the form opened.
@@ -70,7 +71,7 @@ final class TerminalForm: AccountForm {
         let others = [
             Field(
                 title: "Sign-in page", value: \.signInURL,
-                hint: "The page with the username and password fields, https://…"),
+                hint: "The page with the username and password fields, https://… Empty for an app."),
             Field(title: "Username", value: \.username, hint: editing ? keep : ""),
             Field(title: "Password", value: \.password, hint: editing ? keep : "", secret: true),
             Field(

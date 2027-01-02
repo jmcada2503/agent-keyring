@@ -9,10 +9,10 @@ There is one program with two roles:
 
 - **The command.** It starts, does one thing, prints the answer and ends. It never holds more than one account.
 - **The background process.** `request` starts it from the same program file. It asks for your approval, keeps the accounts in memory for
-  the hour, and does the sign-ins. When it locks, it ends.
+  the hour, and does the sign-ins and copies. When it locks, it ends.
 
-They talk through a Unix socket in the tool's private folder. The background process accepts only the same macOS user. It understands three
-messages: `status`, `request` and `login`. No answer has a place for a password, a username or a code.
+They talk through a Unix socket in the tool's private folder. The background process accepts only the same macOS user. It understands four
+messages: `status`, `request`, `login` and `copy`. No answer has a place for a password, a username or a code.
 
 ### Source files
 
@@ -29,6 +29,7 @@ messages: `status`, `request` and `login`. No answer has a place for a password,
 | `SystemEvents` | Screen lock, sleep, log out, user switch |
 | `Vault`, `SecureEnclaveKeys`, `Account`, `SecretBytes`, `PrivateFile` | Encryption, the key, saved accounts, memory that is overwritten, safe file access |
 | `SignIn`, `PageScript`, `Browser`, `Origin`, `TOTP` | One sign-in: its steps, the code inside the page, the connection to the browser, comparing sites, one-time codes |
+| `OncePaste` | One value on the clipboard, for one paste |
 | `Program`, `Hardening`, `ProcessLock`, `CleanText`, `Log` | Finding programs, protecting the process, locks between processes, cleaning text from agents, the activity log |
 
 `Sources/KeyringFakes` and `Sources/agent-keyring-fake` are only for tests. See [Development](development.md).
@@ -41,7 +42,7 @@ They are in `~/Library/Application Support/agent-keyring/`. Only your macOS user
 |---|---|
 | `accounts/<id>.json` | One account. The label is readable, the rest is encrypted. |
 | `key` | The Secure Enclave key, in a form that only the Enclave of this Mac can use |
-| `log`, `log.old` | Requests, sign-ins, locks and account changes. Site addresses and labels are readable here. No secrets and no usernames. |
+| `log`, `log.old` | Requests, sign-ins, copies, locks and account changes. Site addresses and labels are readable here. No secrets and no usernames. |
 | `used-codes` | For each label, the time step of the last one-time code. Not the code. |
 | `refusals` | When the last prompt was refused or not answered |
 | `socket`, `session.lock`, `prompt.lock` | The socket, and locks that allow only one background process and one prompt at a time |
@@ -105,7 +106,7 @@ The tool talks to the browser with the Chrome DevTools Protocol. It connects onl
    the username and password were never typed because the right fields were not there, the attempt does not count. Any other failure
    counts, and after two in a row the account is blocked until the tool is locked and unlocked again.
 4. It types the username and password and submits.
-5. If the site asks for a code, it calculates one and types it. A code is never used twice, and never in its last 5 seconds. So
+5. If the site asks for a code, it calculates one and types it. A code is never used twice for the same label, and never in its last 5 seconds. So
    the tool sometimes waits for the next one.
 6. It decides the result from yes-or-no facts: is there a password field, is there a code field, has the page finished loading, is there a
    new error message. If the form is gone and stays away, the sign-in worked. If the form comes back, or a new message appears next
@@ -113,6 +114,27 @@ The tool talks to the browser with the Chrome DevTools Protocol. It connects onl
 
 Only these facts and the address of the page leave the page. The answer to the agent has the site and the path, but not the query or the
 fragment, because these can hold tokens. Error texts from the browser are dropped, because they can hold text from the page.
+
+## The life of a copy
+
+An account with an empty sign-in page is an account of an app. `copy` works only for such an account, and `login` only for the others.
+
+1. The background process puts a **promise** on the clipboard: other programs see that there is a text, but not the text. It is for this Mac only
+   (`currentHostOnly`), and has the marks `org.nspasteboard.ConcealedType` and `org.nspasteboard.TransientType`, which ask clipboard history
+   apps to leave it out.
+2. When a program reads the text, macOS asks the background process for it. Looking only at the kinds of data on the clipboard does not count as
+   reading.
+3. One second later, the process clears the clipboard. It cannot do it at once. For one paste, Chromium reads the clipboard twice, and
+   [drops the paste if the clipboard changed in between](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc).
+   Apps made with Electron contain the same engine.
+4. If nobody reads the text, the process clears the clipboard after 30 seconds, and a code as soon as it expires. It also does so when it
+   locks. If the process is killed before anybody read it, the promise is worth nothing. Only if it is killed by force in the second after
+   a paste, the value stays.
+
+Before it clears, it checks the change counter of the clipboard. If another program has written there, it does nothing.
+
+macOS can show an alert when a program reads the clipboard although nobody pasted. That concerns the reading program. The tool only
+writes.
 
 ## Encryption
 
@@ -152,7 +174,7 @@ During and after typing:
 
 ## What makes it lock
 
-"Lock" means: overwrite the accounts in memory, delete the socket, and end the process.
+"Lock" means: overwrite the accounts in memory, remove a copied value from the clipboard, delete the socket, and end the process.
 
 | Cause | How it is noticed |
 |---|---|
@@ -174,9 +196,10 @@ the Mac password can open the accounts. macOS asks for it in its own window, and
 approve requests on this Mac, macOS may offer that too.
 
 **Why a form in the terminal?** The person is already there. It opens only in a real terminal, which agents normally do not have. An agent that
-makes its own terminal could fill it in. So `edit` never shows the saved username, password or setup key; leaving them empty keeps them. For
-a new site, all of them must be entered again, and for a new code field, the setup key. While a secret is typed, secure keyboard entry of
-macOS is on, as in every password field. The form uses the terminal's second screen, so nothing of it stays in the scrollback.
+makes its own terminal could fill it in. So `edit` never shows the saved username, password or setup key; leaving them empty keeps them. To
+change or remove the site, all of them must be entered again, and for a new code field, the setup key. While a secret is typed, secure
+keyboard entry of macOS is on, as in every password field. The form uses the terminal's second screen, so nothing of it stays in the
+scrollback.
 
 **Why not the macOS keychain?** The part of the keychain that can demand an approval for each item is open only to programs with a signing
 identity from Apple, and this tool is built on your own Mac without one. The older kind of keychain is protected by your login password and is
@@ -199,8 +222,11 @@ channel through which a parent program could get its memory after a crash.
 another page by then. The tool uses `document.execCommand('insertText')` inside the page. It makes the same trusted input events as a keyboard, and it
 is tied to the document that was checked.
 
-**Why no clipboard?** Other programs can read the clipboard, and clipboard managers keep a history of it. There is also no command that copies a
-secret, because an agent could run it.
+**Why the clipboard only for apps?** An agent can read the clipboard, and so can other programs. For a website there is a better way: the tool
+types into the page, and the agent gets nothing. For other apps the clipboard is the simple way that works everywhere. So an account is for
+a website or for an app, never for both, and a website account cannot become an app account without its username, password and setup key.
+The approval before the form cannot know what the person will change. So if a website account becomes an app account, the tool asks once more,
+and that prompt says that agents can then copy and read it.
 
 **Why only the exact site, but any path?** Browsers separate websites by scheme, host and port, so everything on one such site can already
 read the same pages. A check of the path would add no protection. A looser rule, such as "any subdomain", could send a password to a site that

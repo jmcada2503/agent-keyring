@@ -4,6 +4,8 @@ import Foundation
 enum TOTP {
     static let period = 30.0, margin = 5.0
     static func counter(at time: Double) -> UInt64 { UInt64(max(0, time) / period) }
+    /// Until the code of this moment expires.
+    static func secondsLeft(at time: Double) -> Double { Double(counter(at: time) + 1) * period - time }
 }
 
 /// The authenticator setup key: standard TOTP only (RFC 6238, SHA-1, 6 digits, 30 seconds).
@@ -67,7 +69,7 @@ final class CodeLedger {
     /// Records the step as used before the code is typed, so a crash cannot lead to a repeat.
     func reserve(label: String, now: Double) throws -> Answer {
         let current = TOTP.counter(at: now)
-        let secondsLeft = Double(current + 1) * TOTP.period - now
+        let secondsLeft = TOTP.secondsLeft(at: now)
         var used = (try? JSONDecoder().decode([String: UInt64].self, from: PrivateFile.read(file))) ?? [:]
         let last = used[label] ?? 0
         if last > current { return .clockMovedBack }
@@ -75,5 +77,17 @@ final class CodeLedger {
         used[label] = current
         try PrivateFile.write(JSONEncoder().encode(used), to: file)
         return .use(counter: current)
+    }
+    /// Waits for a code that was not used yet and that stays valid for a moment.
+    func nextCode(for account: Account, in session: Session) async throws -> String {
+        guard let key = account.setupKey else { throw KeyringError.codeNeeded }
+        while true {
+            guard session.isUnlocked else { throw KeyringError.locked }
+            switch try reserve(label: account.label, now: Date().timeIntervalSince1970) {
+            case .use(let counter): return key.code(counter: counter)
+            case .wait(let seconds): try await Task.sleep(for: .seconds(min(seconds + 0.05, 1)))
+            case .clockMovedBack: throw KeyringError.clockMovedBack
+            }
+        }
     }
 }

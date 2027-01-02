@@ -1,9 +1,9 @@
-import Foundation
+import AppKit
 
 /// The parts that differ between the installed program and the test program.
 struct AppEnvironment {
     var folder: URL, keys: KeyProvider, form: AccountForm, clock: SessionClock
-    var screenLockName: String, reasonToLock: () -> String?, timing = Timing()
+    var screenLockName: String, reasonToLock: () -> String?, clipboard: () -> NSPasteboard, timing = Timing()
     /// Arguments that a background copy of this program needs before its own command. Empty in the installed program.
     var backgroundArguments: [String] = []
     func file(_ name: String) -> URL { folder.appendingPathComponent(name) }
@@ -15,7 +15,8 @@ struct AppEnvironment {
             folder: URL(fileURLWithPath: home).appendingPathComponent("Library/Application Support/agent-keyring"),
             keys: SecureEnclaveKeys(),
             form: TerminalForm(), clock: SleepProofClock(), screenLockName: SystemEvents.realScreenLockName,
-            reasonToLock: { SystemEvents.reasonToLock(session: SystemEvents.currentSession()) })
+            reasonToLock: { SystemEvents.reasonToLock(session: SystemEvents.currentSession()) },
+            clipboard: { .general })
     }
 }
 
@@ -39,7 +40,10 @@ public struct App {
         signal(SIGPIPE, SIG_IGN)
     }
 
-    struct Options { var label: String? = nil, port = 9333, reason: String? = nil, minutes = 60, json = false, help = false }
+    struct Options {
+        var label: String? = nil, credential: Credential? = nil, port = 9333, reason: String? = nil, minutes = 60
+        var json = false, help = false
+    }
 
     static func parse(_ arguments: [String]) throws -> (command: String, options: Options) {
         guard let command = arguments.first else { throw KeyringError.usage }
@@ -47,8 +51,8 @@ public struct App {
         var rest = Array(arguments.dropFirst())
         let allowed: [String: Set<String>] = [
             "add": [], "edit": ["label"], "remove": ["label"], "list": ["--json"], "status": ["--json"], "lock": ["--json"],
-            "request": ["--json", "--reason", "--minutes"], "login": ["--json", "--port", "label"], "log": [],
-            "doctor": ["--json"],
+            "request": ["--json", "--reason", "--minutes"], "login": ["--json", "--port", "label"],
+            "copy": ["--json", "label", "credential"], "log": [], "doctor": ["--json"],
         ]
         guard let mine = allowed[command] else { throw KeyringError.usage }
         if rest.contains("--help") || rest.contains("-h") {
@@ -73,12 +77,16 @@ public struct App {
                     guard let n = Int(try next()), (1...65535).contains(n) else { throw KeyringError.usage }
                     o.port = n
                 }
+            } else if mine.contains("credential"), o.label != nil, o.credential == nil {
+                guard let credential = Credential(rawValue: word) else { throw KeyringError.usage }
+                o.credential = credential
             } else {
                 guard mine.contains("label"), o.label == nil else { throw KeyringError.usage }
                 o.label = word
             }
         }
         if mine.contains("label"), o.label == nil { throw KeyringError.usage }
+        if mine.contains("credential"), o.credential == nil { throw KeyringError.usage }
         if command == "request", (o.reason ?? "").trimmingCharacters(in: .whitespaces).isEmpty { throw KeyringError.usage }
         return (command, o)
     }
@@ -109,6 +117,7 @@ public struct App {
             case "status": status(json: o.json)
             case "request": return try request(o)
             case "login": return try login(o)
+            case "copy": return try copy(o)
             case "lock":
                 try lock()
                 Output.answer(["ok": true, "result": "locked"], text: "Locked.", json: o.json)
@@ -163,6 +172,15 @@ public struct App {
         defer { close(fd) }
         let reply = try SocketClient.ask(Request(command: "login", label: options.label, port: options.port), on: fd)
         return show(reply, text: "Signed in. Page: \(reply.origin ?? "")\(reply.path ?? "")", json: options.json)
+    }
+
+    private func copy(_ options: Options) throws -> Int32 {
+        guard let fd = connect() else { throw KeyringError.locked }
+        defer { close(fd) }
+        let request = Request(command: "copy", label: options.label, credential: options.credential)
+        let reply = try SocketClient.ask(request, on: fd)
+        let text = "Copied. It can be pasted once, in the next \(reply.secondsToPaste ?? 0) seconds."
+        return show(reply, text: text, json: options.json)
     }
 
     private func connectOrStart() throws -> Int32 {

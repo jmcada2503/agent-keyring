@@ -1,5 +1,5 @@
+import AppKit
 import CryptoKit
-import Foundation
 @testable import KeyringCore
 
 /// TESTS ONLY. A software key with scripted answers. This module is not linked into the installed program.
@@ -12,6 +12,12 @@ final class FakeKeys: KeyProvider {
     /// If set, `answer` and `delay` are read from this file for every prompt.
     var config: URL?
 
+    private static func promptFile(_ config: URL) -> URL { config.appendingPathExtension("prompts") }
+    /// The text of every prompt so far.
+    static func prompts(_ config: URL) -> [String] {
+        (try? String(contentsOf: promptFile(config), encoding: .utf8))?.components(separatedBy: "\u{0}") ?? []
+    }
+
     func createKey() throws -> Data { P256.KeyAgreement.PrivateKey().rawRepresentation }
     private func key(_ blob: Data) throws -> P256.KeyAgreement.PrivateKey { try .init(rawRepresentation: blob) }
     func publicKey(of blob: Data) throws -> P256.KeyAgreement.PublicKey { try key(blob).publicKey }
@@ -22,6 +28,7 @@ final class FakeKeys: KeyProvider {
             let settings = FakeSettings.read(config)
             answer = settings.answer.flatMap { KeyringError(rawValue: $0) }
             delay = settings.promptSeconds
+            try (Self.prompts(config) + [reason]).joined(separator: "\u{0}").write(to: Self.promptFile(config), atomically: true, encoding: .utf8)
         }
         Thread.sleep(forTimeInterval: delay)
         if let answer { throw answer }
@@ -63,6 +70,9 @@ struct FakeSettings: Codable {
     var startAgain = false
     var clockOffset = 0.0
     var sleptSeconds = 0.0
+    var copySeconds = 30.0
+    /// A private clipboard. The tests never touch the real one.
+    var clipboardName = "local.agent-keyring.test.clipboard." + UUID().uuidString
     var screenLockName = "local.agent-keyring.test." + UUID().uuidString
     init(folder: String) { self.folder = folder }
 
@@ -77,11 +87,13 @@ struct FakeSettings: Codable {
         var app = AppEnvironment(
             folder: URL(fileURLWithPath: settings.folder), keys: keys,
             form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),
-            clock: ScriptedClock(config: config), screenLockName: settings.screenLockName, reasonToLock: { nil })
+            clock: ScriptedClock(config: config), screenLockName: settings.screenLockName, reasonToLock: { nil },
+            clipboard: { NSPasteboard(name: .init(settings.clipboardName)) })
         app.backgroundArguments = ["--config", config.path]
         app.timing.noForm = 3.6
         app.timing.page = 6
         app.timing.result = 8
+        app.timing.copy = settings.copySeconds
         return app
     }
 }

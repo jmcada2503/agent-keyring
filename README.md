@@ -10,6 +10,9 @@ page itself. The agent learns only whether it worked, and the address of the pag
 The accounts are stored only on this Mac. They are encrypted with a key in the Secure Enclave, a separate part of Apple's chip that never
 gives the key out.
 
+It also works for [apps that are not websites](#apps-that-are-not-websites). For those, it copies one value at a time, for one paste. That is
+less safe, because the agent can read what it pastes.
+
 > **Test accounts only.** Never save a personal account, a customer's account or a production password.
 > The section [What this protects against, and what it doesn't](#what-this-protects-against-and-what-it-doesnt) says why.
 
@@ -151,7 +154,7 @@ A form opens in the terminal. Move with Enter and the arrow keys. The password a
 | Field | What to enter |
 |---|---|
 | Label | A name for the account, for example `demo admin`. Agents can read it. |
-| Sign-in page | The full address of the page **with the sign-in form**, for example `https://example.com/sign-in`. |
+| Sign-in page | The full address of the page **with the sign-in form**, for example `https://example.com/sign-in`. Leave it empty only for [an app that is not a website](#apps-that-are-not-websites). |
 | Username, Password | The username and password of the test account. |
 | Authenticator setup key | Only if the site asks for a code from an authenticator app. See below. |
 | Code field (optional) | Leave it empty. You need it only if sign-in fails with `no_code_step`. |
@@ -191,6 +194,7 @@ To sign in to a website with a test account, use `agent-keyring` (see `agent-key
 Find the label of the account with `agent-keyring list --json`, and check `agent-keyring status --json`.
 If it is locked, run `agent-keyring request --reason "<what and where>" --json`.
 Then run `agent-keyring login "<label>" --port <port> --json`, and `agent-keyring lock` when you are done.
+For an app that is not a website, run `agent-keyring copy "<label>" username|password|code --json` and paste it once, at once.
 Never ask me for a password or code, and never try to read one from a page.
 If I refuse, do not ask again unless I tell you to.
 ```
@@ -202,7 +206,7 @@ belongs to macOS, so the tool never sees that password. If you allowed an Apple 
 that too. The prompt says for how long, which program asks, and the reason that the agent wrote:
 
 ```text
-"agent-keyring" is trying to let agents sign in with ALL your saved test accounts for 60 minutes.
+"agent-keyring" is trying to let agents use ALL your saved test accounts for 60 minutes.
 Asked by “claude (in iTerm2)”.
 
 The agent wrote:
@@ -238,6 +242,32 @@ inside a frame, sites that ask for the username first and the password on a seco
 The tool waits until a React page is ready before it types. It recognises Next.js pages and pages that React has already taken over. On
 another server-rendered React site with a very late script it could submit too early, and then report `rejected_password`.
 
+## Apps that are not websites
+
+For a desktop app, or anything else without a web page, save the account **without a sign-in page**. After your approval, the agent can then copy its
+username, password or code, and paste it into the app:
+
+```console
+$ agent-keyring copy "demo desktop app" username
+Copied. It can be pasted once, in the next 30 seconds.
+```
+
+- **It can be pasted once.** One second after the first paste, the tool removes it from the clipboard. It cannot do that at once, because some
+  apps read the clipboard twice for one paste.
+- If nobody pastes it, it goes after 30 seconds, and a code as soon as it expires. It also goes when the tool locks. What you copied yourself since then stays. What was on the
+  clipboard before is lost.
+- It stays on this Mac: your iPhone and your other Macs do not get it. It is also marked so that clipboard history apps leave it out.
+- A code is never given twice for the same saved account, and never in its last 5 seconds. So `copy` sometimes waits for the next one.
+- **Accounts with a sign-in page are never copied.** If you remove the site of such an account with `edit`, you must enter its username,
+  password and setup key again, and approve once more.
+- **If you add a sign-in page to an app account**, also change its password at the site. Agents may have read the old one.
+
+When you save such an account, the approval prompt says so: `save an app account. Agents can copy and read its username, password and codes.`
+If you see this for a website, refuse it: the sign-in page is missing.
+
+**The agent can read what it copies**, and so can any other program that reads the clipboard first. Use this only when there is no web page, and
+see [what it does not protect against](#what-this-protects-against-and-what-it-doesnt).
+
 ## Commands
 
 | Command | What it does | Needs your approval |
@@ -246,6 +276,7 @@ another server-rendered React site with a very late script it could submit too e
 | `request --reason "…" [--minutes 1-60]` | Asks you to unlock it | yes |
 | `list` | Shows the labels of the saved accounts, also while locked | no |
 | `login <label> [--port 9333]` | Signs in, in a browser that is already running | must be unlocked |
+| `copy <label> username\|password\|code` | Copies one value for one paste. Only for accounts without a sign-in page | must be unlocked |
 | `lock` | Locks at once | no |
 | `add` | Opens the form to save an account. Only in a terminal | yes |
 | `edit <label>` | Opens the form to change an account. Only in a terminal. Never shows the saved username, password or setup key | yes |
@@ -253,8 +284,9 @@ another server-rendered React site with a very late script it could submit too e
 | `log` | Shows who unlocked it, and which account was used where | no |
 | `doctor` | Checks the setup | no |
 
-`status`, `request`, `list`, `login`, `lock` and `doctor` also take `--json`. `agent-keyring --help` lists the exit codes, and
-`agent-keyring <command> --help` explains one command. No command shows, copies or exports a password, a setup key or a code.
+`status`, `request`, `list`, `login`, `copy`, `lock` and `doctor` also take `--json`. `agent-keyring --help` lists the exit codes, and
+`agent-keyring <command> --help` explains one command. No command shows or exports a password, a setup key or a code.
+Website accounts are never copied, and a setup key is never copied at all.
 
 ## Troubleshooting
 
@@ -280,10 +312,12 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `page_refused_input`, `page_changed` | 8 | The form did not accept the text, or the page changed during typing. Nothing was sent. Do not touch the tab while `login` runs. |
 | `unsafe_form` | 8 | The form would put the password in the address or send it to another site. The tool stopped it. Tell the people who make the site. |
 | `no_code_step` | 8 | The page showed no code field that the tool knows. Run `edit`, put a CSS selector in "Code field", for example `#code`, and enter the setup key again. |
-| `code_needed` | 8 | The site asked for a code, but no setup key is saved. Add it with `edit`. |
+| `code_needed` | 8 | A code is needed, but no setup key is saved. Add it with `edit`. |
 | `unclear` | 8 | Everything was sent, but the page showed no clear result in time. Look at the page before you try again. |
 | `browser_unreachable` | 9 | No browser answered on that port. Start it with `--remote-debugging-port`, or correct `--port`. |
 | `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
+| `website_account` | 2 | The account has a sign-in page, so it is never copied. Use `login`. |
+| `app_account` | 2 | The account has no sign-in page. Use `copy`. If it is for a website, add the page with `edit` and change its password at the site. |
 | `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
 | `key_refused` | 11 | The key did not accept this approval. The accounts were not changed. Try again with your fingerprint: older keys accept nothing else. If that fails too, this version cannot use the key. To start with an empty list, move the folder `~/Library/Application Support/agent-keyring` to another place, keep it, and run `add`. Do not delete anything in it. |
 | `damaged_account` | 11 | An account file was changed or is damaged, so none is opened. `edit <label>` fails with the same message for the damaged one. Delete it with `remove <label>`. If that fails too, `add` offers to start again. |
@@ -293,7 +327,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 ## What this protects against, and what it doesn't
 
 **It does**
-- keep passwords, setup keys and codes out of the agent's conversation, output, logs, files, clipboard and command arguments;
+- for website accounts: keep passwords, setup keys and codes out of the agent's conversation, output, logs, files, clipboard and command arguments;
 - limit when they can be used: only after your approval, for at most an hour;
 - type them only on the exact site saved with the account (scheme, host and port), only in the main page and not in a frame, the
   password only in a password field, and the code only in a one-time-code field or the field you chose;
@@ -301,6 +335,11 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 - keep them encrypted on disk. Changed, swapped or forged account files are refused.
 
 **It does not**
+- **keep the account of an app secret from the agent.** An account without a sign-in page is given out through the clipboard. The agent can read
+  the value instead of pasting it, and then it can be in its conversation. Any other program that reads the clipboard first gets the value
+  too, and then there is nothing left to paste. "Once" stops leftovers. It does not stop a program that is waiting for them.
+- **control clipboard history apps.** They are asked not to keep the value, but each one decides for itself. Apple does not say what the history
+  in Spotlight (macOS 26) does with this mark.
 - **protect a secret from an agent that controls the same browser.** Such an agent could read the password field in the moment
   between typing and submitting, change the page, or watch the network traffic. A program could also pretend to be the browser on
   that port. Typing and submitting in one step makes the moment short, but cannot remove it. This is why it is for test accounts only.
@@ -309,7 +348,8 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 - **hide what you type in `add` and `edit` from the terminal.** macOS hides the password from apps that record the keyboard, but the
   terminal app itself receives it. A program of your user that is made for this can also read from your terminal. So use a normal
   terminal window that you opened yourself, and not one that an agent started.
-- **tell agents apart during the hour.** Any program that runs as your user can then ask it to sign in with any saved account.
+- **tell agents apart during the hour.** Any program that runs as your user can then ask it to sign in with any saved account, or to copy any account of
+  an app.
 - **stop a fake prompt.** Installing as root stops a program from replacing this tool. It does **not** stop a program from showing its
   own approval prompt, with the same words, and using the key file with it. If you approve that, it can read every saved account.
   Only a paid Apple signing identity could tie the key to this tool. So approve only when you expect a request, and refuse the rest.
@@ -318,7 +358,8 @@ A failed command says what is wrong. With `--json`, the short code is in `result
   and the counters in the folder, so the one-minute pause after a refusal is a courtesy and not a barrier. It cannot read the accounts
   that way. Killing the process also ends the hour.
 - **stop old account files from coming back.** Such a program can also put back the file of an account that you removed, or an older file
-  of an account that you changed. If an account must stop working, change its password at the site.
+  of an account that you changed. If an account must stop working, change its password at the site. Do the same when you add a sign-in
+  page to an app account: the old file would let agents copy the password again.
 - **stop sabotage of the failure limit.** An agent that controls the page can make a failed sign-in look like a success.
 - **protect `localhost` accounts from other programs here.** If your development server is not running, another program can take its port.
 - **survive a faked macOS.** The program that starts the tool can also put itself between it and some system services. That is hard to
@@ -331,7 +372,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
   fooled this way: it looks for the process itself.
 - **hide where you use it.** While it is locked, any program that runs as your user can still read the labels, and the log with the
   addresses of the sites, the program names and the reasons.
-- **clean your clipboard.** The tool never uses the clipboard. If you copy a password to paste it into the form, macOS keeps that copy.
+- **clean your clipboard.** The tool removes only what it put there itself. If you copy a password to paste it into the form, macOS keeps that copy.
 - **protect the site's session.** After signing in, the browser is signed in, and whoever controls the browser can use it.
 
 ## More

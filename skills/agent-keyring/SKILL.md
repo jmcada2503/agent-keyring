@@ -1,6 +1,6 @@
 ---
 name: agent-keyring
-description: Sign in to a website with a saved test account on this Mac, without seeing the username, password or one-time code. Use when a browser task needs a signed-in page, when a page shows a sign-in form or asks for an authenticator code, or when the user mentions agent-keyring or a test account. Do not use for personal or production accounts, or to sign in to command line tools and APIs.
+description: Sign in to a website with a saved test account on this Mac, without seeing the username, password or one-time code. It can also paste a saved test account into a desktop app. Use when a browser task needs a signed-in page, when a page or app shows a sign-in form or asks for an authenticator code, or when the user mentions agent-keyring or a test account. Do not use for personal or production accounts, or to sign in to command line tools and APIs.
 ---
 
 # Sign in with agent-keyring
@@ -31,6 +31,18 @@ fingerprint or their Mac password.
 - If the person refuses, stop. Do not ask again unless they tell you to.
 - After any other failure, read `message` and fix the cause before you try again. Two failed sign-ins in a row block the account.
 - Do not run `add`, `edit` or `remove`. If an account is missing or wrong, tell the person which command to run in their own terminal.
+
+## Apps that are not websites
+
+Some accounts are saved for a desktop app. `login` then answers `app_account`. Use `copy` after the same approval:
+
+1. Click into the username field of the app.
+2. Run `agent-keyring copy "<label>" username --json`, and paste right away with Cmd-V. It can be pasted once, within `seconds_to_paste` seconds.
+3. Check that the field is filled. Then do the same with `password`, and with `code` if the app asks for one. Copy one value at a time. `code` can
+   take up to 35 seconds, and may have only a few seconds left. If you were too late, copy it again.
+
+Never read the clipboard, for example with `pbpaste`: that uses up the one paste, and shows you a secret. Paste only into the sign-in form of
+the app that the account is for. `website_account` means that the account is for a website: use `login`.
 
 ## Common results
 

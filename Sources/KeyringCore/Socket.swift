@@ -3,11 +3,13 @@ import Foundation
 
 struct Request: Codable {
     var command: String, label: String? = nil, port: Int? = nil, reason: String? = nil, minutes: Int? = nil
+    var credential: Credential? = nil
 }
 /// The complete list of things the background process can ever say.
 struct Reply: Codable {
     var ok: Bool, result: String
     var minutesLeft: Int? = nil, secondsToWait: Int? = nil, origin: String? = nil, path: String? = nil
+    var secondsToPaste: Int? = nil
     static func failure(_ e: KeyringError) -> Reply { Reply(ok: false, result: e.rawValue) }
 }
 

@@ -10,6 +10,8 @@ struct Timing {
     /// How long a page without a form must stay that way to count as signed in: on a new path, and on the same path.
     var calm = 1.5
     var calmSamePath = 4.0
+    /// How long a copied value waits on the clipboard for somebody to paste it. A code never waits longer than it is valid.
+    var copy = 30.0
     init() {}
 }
 
@@ -51,6 +53,7 @@ final class SignIn {
     private enum Result { case codeStep, signedIn, rejected, unclear }
 
     private let account: Account
+    private let site: Origin
     private let port: Int
     private let session: Session
     private let ledger: CodeLedger
@@ -62,8 +65,9 @@ final class SignIn {
     private let world = "k" + UUID().uuidString
     private var context: Int?
 
-    init(account: Account, port: Int, session: Session, ledger: CodeLedger, timing: Timing) {
+    init(account: Account, site: Origin, port: Int, session: Session, ledger: CodeLedger, timing: Timing) {
         self.account = account
+        self.site = site
         self.port = port
         self.session = session
         self.ledger = ledger
@@ -99,8 +103,7 @@ final class SignIn {
         case .rejected: throw KeyringError.rejectedPassword
         case .unclear: throw account.setupKey == nil ? KeyringError.unclear : .noCodeStep
         }
-        guard let key = account.setupKey else { throw KeyringError.codeNeeded }
-        let code = try await nextCode(key)
+        let code = try await ledger.nextCode(for: account, in: session)
         do { try await enter("code", code) } catch is CDP.Failed {}  // the page may have moved on already; the result decides
         switch try await resultOfCode() {
         case .signedIn: return
@@ -113,7 +116,7 @@ final class SignIn {
 
     /// Prefers an open tab that shows the sign-in form of this account's site. Otherwise opens the saved page in a new tab.
     private func findPage() async throws {
-        let mine = try await Browser.tabs(port).filter { account.origin.matches(browserOrigin: PageAddress($0.url).origin) }
+        let mine = try await Browser.tabs(port).filter { site.matches(browserOrigin: PageAddress($0.url).origin) }
         let path = PageAddress(account.signInURL).path
         for tab in mine.sorted(by: { a, _ in PageAddress(a.url).path == path }).prefix(8) {
             try await connect(tab)
@@ -154,7 +157,7 @@ final class SignIn {
         while Date() < end {
             try stillUnlocked()
             if let origin = try? await frame(), let seen = try? await look(),
-                let answer = try await decide(account.origin.matches(browserOrigin: origin), seen)
+                let answer = try await decide(site.matches(browserOrigin: origin), seen)
             {
                 return answer
             }
@@ -171,14 +174,14 @@ final class SignIn {
 
     private func enter(_ kind: String, _ secret: String) async throws {
         try stillUnlocked()
-        guard let origin = try? await frame(), account.origin.matches(browserOrigin: origin) else {
+        guard let origin = try? await frame(), site.matches(browserOrigin: origin) else {
             throw KeyringError.wrongSite
         }
         let answer: Any?
         do {
             answer = try await inPage(
                 "function(o,k,u,s,c){return K.enter(o,k,u,s,c)}",
-                [account.origin.description, kind, kind == "password" ? account.username : "", secret, codeSelector])
+                [site.description, kind, kind == "password" ? account.username : "", secret, codeSelector])
         } catch let e as CDP.Failed {
             if e.connectionLost { throw KeyringError.unclear }
             if kind == "code" { throw e }
@@ -186,16 +189,6 @@ final class SignIn {
         }
         guard let word = answer as? String, word != "sent" else { return }
         throw KeyringError(rawValue: word) ?? .internalError
-    }
-    private func nextCode(_ key: SetupKey) async throws -> String {
-        while true {
-            try stillUnlocked()
-            switch try ledger.reserve(label: account.label, now: Date().timeIntervalSince1970) {
-            case .use(let counter): return key.code(counter: counter)
-            case .wait(let seconds): try await Task.sleep(for: .seconds(min(seconds + 0.05, 1)))
-            case .clockMovedBack: throw KeyringError.clockMovedBack
-            }
-        }
     }
     private func stillUnlocked() throws { guard session.isUnlocked else { throw KeyringError.locked } }
 
@@ -242,7 +235,7 @@ final class SignIn {
     }
     private func look() async throws -> Look {
         let v =
-            try await inPage("function(o,c){return K.look(o,c)}", [account.origin.description, codeSelector])
+            try await inPage("function(o,c){return K.look(o,c)}", [site.description, codeSelector])
             as? [String: Any] ?? [:]
         func yes(_ k: String) -> Bool { v[k] as? Bool ?? false }
         return Look(
