@@ -28,10 +28,12 @@ npx playwright install chromium
 
 Without it, the test run crashes as soon as a test needs the browser.
 
+All tests take about a minute after building. You can also run one group, or one test:
+
 ```sh
-scripts/test.sh                              # all tests, about half a minute after building
-scripts/test.sh --filter Locking             # one group
-scripts/test.sh --filter wrongCode           # one test
+scripts/test.sh
+scripts/test.sh --filter Locking
+scripts/test.sh --filter wrongCode
 ```
 
 Extra arguments go to `swift test`. Use the script and not `swift test` alone: it tells Swift where the test library is when Xcode is
@@ -50,7 +52,8 @@ not installed.
 
 `Tool.swift` and `TestSite.swift` are helpers.
 
-The tests do not touch your saved accounts. Each test uses its own temporary folder.
+The tests do not touch your saved accounts. Each test uses its own temporary folder. Do not run the tests twice at the same time: the leak
+test also looks at new temporary files, and would find the fake secrets of the other run.
 
 They also never touch the clipboard of this Mac. Each test has a private clipboard with its own name. Do the same in experiments, because the
 person at the computer may have something on the real one.
@@ -119,12 +122,12 @@ tests. If you find a new attack, first write a test that shows it, then fix it.
 ## What must be tested by hand
 
 The tests cannot do these things, because they need a person, the real Secure Enclave, or a real lock. Check them after a change to
-`SecureEnclaveKeys`, `SystemEvents`, `SessionProcess` or `Hardening`, with the installed program and a made-up account:
+`SecureEnclaveKeys`, `SystemEvents`, `SessionProcess`, `ApprovalPrompt` or `Hardening`, with the installed program and a made-up account:
 
 1. `agent-keyring doctor` shows only `ok`.
 2. `add` asks for approval, and the account appears in `list`. Try it once with the fingerprint and once with the Mac password.
-3. `request` shows the right program and time in the prompt, and the reason in its own paragraph. After the approval, `status` says that it
-   is unlocked.
+3. `request` shows the right program and time in the prompt, and the reason in its own paragraph. Look at it with the fingerprint and with
+   the Mac password. After the approval, `status` says that it is unlocked.
 4. Press **Refuse**. The next `request` must wait.
 5. Do not answer. After one minute the prompt closes, and the result is `no_answer`.
 6. Unlock it, then lock the screen. After you come back, `status` says `Locked.` and `log` says why.

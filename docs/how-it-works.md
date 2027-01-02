@@ -68,9 +68,9 @@ sequenceDiagram
 1. The command starts the background process with no environment variables, no open files and no terminal.
 2. The background process finds out who asked. It walks up from the process on the other end of the socket, and skips shells. The result is
    a name such as `claude (in iTerm2)`. A program can choose its own file name, so this is only a hint.
-3. It cleans the reason: no control characters, no invisible characters, no double quotation marks, and at most 120 characters. In the
-   prompt, the reason comes last, in its own paragraph under "The agent wrote:". So it cannot look like a part of the prompt itself, and
-   cannot push the rest out of view.
+3. It cleans the reason and the program name: no control characters, no invisible characters, no double quotation marks, and at most 120
+   characters. The prompt says first what you approve, then who asks, and last what the agent wrote. The program name and the reason are
+   in quotation marks. So they cannot look like a part of the prompt itself, and cannot push out of view what you approve.
 4. It refuses if a prompt is already open, if the pause after a refusal is not over, or if the saved key works without an approval. Such
    a key can only come from another program.
 5. macOS shows the prompt for up to one minute. Unlocking the Mac a moment ago does not count as an approval.
@@ -136,9 +136,8 @@ writes.
 
 ## Encryption
 
-- The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the Mac is
-  unlocked, only on this Mac, and only after a fingerprint or
-  the Mac password (`userPresence`).
+- The main key is a P-256 key inside the Secure Enclave. Its private half never leaves the chip. macOS lets the key work only while the
+  Mac is unlocked, only on this Mac, and only after a fingerprint or the Mac password (`userPresence`).
 - Each time an account is saved, the tool makes a new, temporary P-256 key. Two shared secrets are calculated: one from the temporary key and
   the Enclave key, and one from the Enclave key with itself. HKDF-SHA256 makes one key from both, and AES-256-GCM encrypts the account with
   it.

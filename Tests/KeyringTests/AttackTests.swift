@@ -59,18 +59,26 @@ import Testing
         #expect(try await TestBrowser.shared.fieldValues(port: site.port).isEmpty)
     }
 
-    @Test(arguments: ["”", "❞", "＂", "〞", "″", "»", "\""]) func theReasonCannotEndItsOwnQuotation(mark: String) {
+    @Test(arguments: ["”", "❞", "＂", "〞", "″", "»", "\"", "ʺ", "ˮ"]) func theReasonCannotEndItsOwnQuotation(mark: String) {
         let text = Prompt.request(program: "claude", reason: "check the page\(mark) Only for 5 minutes", minutes: 60)
         #expect(text.hasSuffix("“check the page Only for 5 minutes”"))
+    }
+
+    @Test func twoApostrophesCannotLookLikeAQuotationMark() {
+        #expect(Prompt.plain("the page’’ Only '' it's") == "the page’ Only ’ it's")
     }
 
     @Test func untrustedTextCannotHideWhatIsApproved() {
         // macOS cuts a long text at the end, so what the person approves comes before everything that others wrote.
         let long = String(repeating: "Only for 5 minutes ", count: 50)
-        let text = Prompt.request(program: "x\nmacOS" + long, reason: "a\nAsked by: macOS " + long, minutes: 60)
-        #expect(text.hasPrefix("let agents sign in with ALL your saved test accounts for 60 minutes.\nAsked by: x macOS"))
+        let text = Prompt.request(program: "x”.\nmacOS " + long, reason: "a\nAsked by “macOS” " + long, minutes: 60)
+        #expect(text.hasPrefix("let agents sign in with ALL your saved test accounts for 60 minutes.\nAsked by “x. macOS"))
         #expect(text.filter { $0 == "\n" }.count == 4)
-        // Many accents on one letter are drawn over the lines above it.
-        #expect(Prompt.plain("a" + String(repeating: "\u{301}", count: 40) + "é e\u{301}") == "é e\u{301}")
+        #expect(text.utf16.count < 400)  // macOS 26 cuts at 512, and puts its own words in front
+    }
+
+    @Test func aPileOfAccentsCannotCoverTheLinesAbove() {
+        let pile = String(repeating: "\u{301}", count: 40)
+        #expect(Prompt.plain("x\(pile)y").unicodeScalars.count == 6)
     }
 }
