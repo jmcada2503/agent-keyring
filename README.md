@@ -48,7 +48,6 @@ Next: [save your first account](#first-use). See also [Update or uninstall](#upd
 agent-keyring add
 ```
 
-- **Label:** a name for the account. Agents can read it.
 - **Sign-in page:** the page that shows the username and password fields, not the home page.
 - **Authenticator setup key:** only if the site asks for a code. The `otpauth://` address works too.
 - **Code field:** leave it empty. It is only for sites where the tool does not find the field for the code.
@@ -71,7 +70,7 @@ Never ask me for a password or code. If I refuse a request, do not ask again unl
 
 ## Approval
 
-The prompt of macOS shows which program asks, and why. One approval opens **all** saved accounts for up to 60 minutes. It locks earlier if
+The prompt shows the name of the program and the reason that the agent wrote. One approval opens **all** saved accounts for up to 60 minutes. It locks earlier if
 the screen locks, the Mac sleeps, or somebody runs `agent-keyring lock`. Refuse every request that you do not expect.
 
 ## Apps that are not websites
@@ -106,31 +105,31 @@ Most commands also take `--json`. `agent-keyring <command> --help` explains one 
 
 With `--json`, a failed command gives a short code in `result`:
 
-| `result` | Exit code | What to do |
-|---|---|---|
-| `website_account` | 2 | The account is for a website. Use `login`, not `copy`. |
-| `app_account` | 2 | The account has no sign-in page. Use `copy`. If it is for a website, add the page with `edit`, and change its password at the site. |
-| `locked` | 3 | Run `request` first. |
-| `refused`, `no_answer` | 4 | You refused, or did not answer within a minute. After `refused`, the agent must not ask again unless you say so. |
-| `wait_after_refusal` | 5 | Wait `seconds_to_wait` seconds. |
-| `prompt_open` | 5 | Answer the approval prompt that is already open. |
-| `rejected_password` | 6 | Try the username and password by hand, then correct them with `edit`. The site may also have locked the account. |
-| `rejected_code` | 6 | Check the setup key, and the clock of the Mac. |
-| `too_many_failures` | 7 | Two sign-ins in a row failed. Solve the problem, then `lock` and `request` again. |
-| `no_form` | 8 | No password field. Is the saved page the one with the form? Is the browser already signed in? Is the form inside a frame? |
-| `wrong_site` | 8 | The page went to another site. Save that address with `edit`, and enter the username, password and setup key again. |
-| `ambiguous_form` | 8 | The tool cannot tell which field or button to use. If it is the code field, do the same as for `no_code_step`. |
-| `no_code_step` | 8 | No code field was found. With `edit`, put its CSS selector in "Code field", for example `#code`, and enter the setup key again. |
-| `code_needed` | 8 | Add the setup key with `edit`. |
-| `page_not_ready` | 8 | The page loaded too slowly. Nothing was sent. Try again. |
-| `page_refused_input`, `page_changed` | 8 | Nothing was sent. Do not touch the tab while `login` runs. |
-| `unsafe_form` | 8 | The form would put the password in the address or send it to another site. Tell the people who make the site. |
-| `unclear` | 8 | Everything was sent, but the result is not clear. Look at the page before you try again. |
-| `browser_unreachable` | 9 | Start the browser with `--remote-debugging-port`, or correct `--port`. |
-| `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
-| `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
-| `key_refused` | 11 | Try again with your fingerprint: older keys accept nothing else. If that fails too, move the folder `~/Library/Application Support/agent-keyring` to another place, keep it, and run `add`. Do not delete anything in it. |
-| `damaged_account` | 11 | An account file was changed or is damaged. Delete the account with `remove`. If that fails, `add` offers to start again. |
+| `result` | What to do |
+|---|---|
+| `website_account` | The account is for a website. Use `login`, not `copy`. |
+| `app_account` | The account has no sign-in page. Use `copy`. If it is for a website, add the page with `edit`, and change its password at the site. |
+| `locked` | Run `request` first. |
+| `refused`, `no_answer` | You refused, or did not answer within a minute. After `refused`, the agent must not ask again unless you say so. |
+| `wait_after_refusal` | Wait `seconds_to_wait` seconds. |
+| `prompt_open` | Answer the approval prompt that is already open. |
+| `rejected_password` | Try the username and password by hand, then correct them with `edit`. The site may also have locked the account. |
+| `rejected_code` | Check the setup key, and the clock of the Mac. |
+| `too_many_failures` | Two sign-ins in a row failed. Solve the problem, then `lock` and `request` again. |
+| `no_form` | No password field. Is the saved page the one with the form? Is the browser already signed in? Is the form inside a frame? |
+| `wrong_site` | The page went to another site. Save that address with `edit`, and enter the username, password and setup key again. |
+| `ambiguous_form` | The tool cannot tell which field or button to use. If it is the code field, do the same as for `no_code_step`. |
+| `no_code_step` | No code field was found. With `edit`, put its CSS selector in "Code field", for example `#code`, and enter the setup key again. |
+| `code_needed` | Add the setup key with `edit`. |
+| `page_not_ready` | The page loaded too slowly. Nothing was sent. Try again. |
+| `page_refused_input`, `page_changed` | Nothing was sent. Do not touch the tab while `login` runs. |
+| `unsafe_form` | The form would put the password in the address or send it to another site. Tell the people who make the site. |
+| `unclear` | Everything was sent, but the result is not clear. Look at the page before you try again. |
+| `browser_unreachable` | Start the browser with `--remote-debugging-port`, or correct `--port`. |
+| `unknown_label`, `no_accounts` | Run `list` to see the labels, or `add` to save an account. |
+| `approval_unavailable` | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
+| `key_refused` | Try again with your fingerprint: older keys accept nothing else. If that fails too, move the folder `~/Library/Application Support/agent-keyring` to another place, keep it, and run `add`. Do not delete anything in it. |
+| `damaged_account` | An account file was changed or is damaged. Delete the account with `remove`. If that fails, `add` offers to start again. |
 
 Some sites do not work at all: see [Which pages it works on](docs/how-it-works.md#which-pages-it-works-on).
 
@@ -159,4 +158,4 @@ To uninstall, run `agent-keyring lock` and `sudo rm /usr/local/bin/agent-keyring
 
 ## More
 
-[How it works](docs/how-it-works.md) · [Security](docs/security.md) · [Development](docs/development.md) · [MIT licence](LICENSE)
+[How it works](docs/how-it-works.md) · [Development](docs/development.md) · [MIT licence](LICENSE)
