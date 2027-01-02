@@ -21,7 +21,8 @@ less safe, because the agent can read what it pastes.
 You need a Mac with Apple silicon, macOS 15 or newer, a Chromium browser such as Google Chrome, and Apple's Command Line Tools with
 Swift 6 or newer (`xcode-select --install`).
 
-**1. Build and install the tool:**
+**1. Build and install the tool.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
+`/usr/local`: it could no longer install or update programs.
 
 ```sh
 git clone https://github.com/jmcada2503/agent-keyring.git
@@ -30,9 +31,6 @@ scripts/build.sh
 sudo install -d -o root -g wheel -m 755 /usr/local/bin
 sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
 ```
-
-It belongs to root, so that no agent can replace it. Do not do this if you use an old Intel Homebrew in `/usr/local`: that Homebrew would stop
-working.
 
 **2. Check it.** The checksum must be the one that `build.sh` printed, and every line of `doctor` must start with `ok`:
 
