@@ -56,10 +56,12 @@ extension App {
 
     static func account(_ d: AccountDraft, old: Account?) throws -> Account {
         if let old {
-            // An agent could fill in the form too. So whoever changes where a saved secret is typed must know that secret.
+            // An agent could fill in the form too. So no saved value may go to another site, and no code to another field.
             let newSite = try Origin(signInPage: d.signInURL) != old.origin
             let newCodeField = !d.codeSelector.utf8.elementsEqual((old.codeSelector ?? "").utf8)
-            if newSite && d.password.isEmpty || (newSite || newCodeField) && old.setupKey != nil && d.setupKey.isEmpty {
+            if newSite && (d.username.isEmpty || d.password.isEmpty)
+                || (newSite || newCodeField) && old.setupKey != nil && d.setupKey.isEmpty
+            {
                 throw KeyringError.secretsNeededAgain
             }
         }

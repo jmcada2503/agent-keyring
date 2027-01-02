@@ -111,12 +111,15 @@ import Testing
         #expect(try tool.run("list").out == "")
     }
 
-    /// Otherwise an agent that got `edit` approved could point a saved password at another site.
-    @Test func movingAnAccountToAnotherSiteNeedsThePasswordAgain() throws {
+    /// Otherwise an agent that got `edit` approved could send the saved values to another site.
+    @Test(arguments: ["username", "password", "setup key", "nothing"])
+    func movingAnAccountToAnotherSiteNeedsEverythingAgain(_ missing: String) throws {
         let tool = Tool()
         try tool.add("one")
-        tool.settings.form = .init(label: "one", signInURL: "https://evil.test/", username: "u2", password: "", setupKey: "")
-        #expect(try tool.run("edit", "one").code == 2)
+        tool.settings.form = .init(
+            label: "one", signInURL: "https://evil.test/", username: missing == "username" ? "" : "u2",
+            password: missing == "password" ? "" : "p2", setupKey: missing == "setup key" ? "" : Fake.setupKey)
+        #expect(try tool.run("edit", "one").code == (missing == "nothing" ? 0 : 2))
     }
 
     /// Otherwise it could choose the field that gets the one-time code.
