@@ -7,6 +7,8 @@ final class FakeKeys: KeyProvider {
     var answer: KeyringError?
     var delay = 0.0
     var unprotected = false
+    /// False acts like a key that wants a fingerprint when the person gave the password.
+    var acceptsApproval = true
     /// If set, `answer` and `delay` are read from this file for every prompt.
     var config: URL?
 
@@ -23,13 +25,14 @@ final class FakeKeys: KeyProvider {
         }
         Thread.sleep(forTimeInterval: delay)
         if let answer { throw answer }
-        return Unlocked(key: try key(blob))
+        return Unlocked(key: try key(blob), acceptsApproval: acceptsApproval)
     }
 
     struct Unlocked: UnlockedKey {
-        let key: P256.KeyAgreement.PrivateKey
+        let key: P256.KeyAgreement.PrivateKey, acceptsApproval: Bool
         func agree(with other: P256.KeyAgreement.PublicKey) throws -> SharedSecret {
-            try key.sharedSecretFromKeyAgreement(with: other)
+            guard acceptsApproval else { throw CocoaError(.featureUnsupported) }
+            return try key.sharedSecretFromKeyAgreement(with: other)
         }
         func close() {}
     }
@@ -72,7 +75,8 @@ struct FakeSettings: Codable {
         let keys = FakeKeys()
         keys.config = config
         var app = AppEnvironment(
-            folder: URL(fileURLWithPath: settings.folder), keys: keys, form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),
+            folder: URL(fileURLWithPath: settings.folder), keys: keys,
+            form: settings.realForm ? TerminalForm() : ScriptedForm(config: config),
             clock: ScriptedClock(config: config), screenLockName: settings.screenLockName, reasonToLock: { nil })
         app.backgroundArguments = ["--config", config.path]
         app.timing.noForm = 3.6

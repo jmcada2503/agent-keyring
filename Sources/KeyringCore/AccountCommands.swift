@@ -42,8 +42,7 @@ extension App {
         defer { open.close() }
         let old = try vault.open(label, with: open)
         defer { old.wipe() }
-        let draft = AccountDraft(
-            label: label, signInURL: old.signInURL, username: old.username, codeSelector: old.codeSelector ?? "")
+        let draft = AccountDraft(label: label, signInURL: old.signInURL, codeSelector: old.codeSelector ?? "")
         let saved = try app.form.run(draft, editing: true) { new in
             var new = new
             new.label = label
@@ -57,10 +56,12 @@ extension App {
 
     static func account(_ d: AccountDraft, old: Account?) throws -> Account {
         if let old {
-            // An agent could fill in the form too. So whoever changes where a saved secret is typed must know that secret.
+            // An agent could fill in the form too. So no saved value may go to another site, and no code to another field.
             let newSite = try Origin(signInPage: d.signInURL) != old.origin
-            let newCodeField = d.codeSelector != old.codeSelector ?? ""
-            if newSite && d.password.isEmpty || (newSite || newCodeField) && old.setupKey != nil && d.setupKey.isEmpty {
+            let newCodeField = !d.codeSelector.utf8.elementsEqual((old.codeSelector ?? "").utf8)
+            if newSite && (d.username.isEmpty || d.password.isEmpty)
+                || (newSite || newCodeField) && old.setupKey != nil && d.setupKey.isEmpty
+            {
                 throw KeyringError.secretsNeededAgain
             }
         }
@@ -69,8 +70,8 @@ extension App {
             try d.setupKey.isEmpty
             ? old?.setupKey.map { SetupKey(raw: SecretBytes(bytes: $0.raw.data)) } : SetupKey(d.setupKey)
         return try Account(
-            label: d.label, signInURL: d.signInURL, username: d.username, password: password, setupKey: key,
-            codeSelector: d.codeSelector)
+            label: d.label, signInURL: d.signInURL, username: d.username.isEmpty ? old?.username ?? "" : d.username,
+            password: password, setupKey: key, codeSelector: d.codeSelector)
     }
 
     func remove(_ label: String) throws {

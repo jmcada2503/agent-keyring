@@ -4,7 +4,7 @@ import Foundation
 enum KeyringError: String, Error, Equatable, CaseIterable {
     case usage, terminalNeeded = "terminal_needed", locked, refused, noAnswer = "no_answer", waitAfterRefusal =
         "wait_after_refusal", promptOpen = "prompt_open"
-    case approvalUnavailable = "approval_unavailable"
+    case approvalUnavailable = "approval_unavailable", keyRefused = "key_refused"
     case unprotectedKey = "unprotected_key", noAccounts = "no_accounts"
     case unknownLabel = "unknown_label", tooManyFailures = "too_many_failures"
     case badLabel = "bad_label", labelTaken = "label_taken", badSignInPage = "bad_sign_in_page", badSetupKey =
@@ -31,6 +31,8 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
         case .promptOpen: "Another approval prompt is already open. Wait for its answer."
         case .approvalUnavailable:
             "macOS cannot ask the person now. Is the screen locked, or does this Mac have no password?"
+        case .keyRefused:
+            "The saved key did not accept this approval. The accounts were not changed. Try again with your fingerprint: older keys accept nothing else. If that fails too, the key can no longer be used (the fingerprints changed, or the key file is damaged), and the accounts cannot be opened. Then the person can start again: delete the file “key” in ~/Library/Application Support/agent-keyring and run agent-keyring add, which offers it."
         case .unprotectedKey:
             "The key file works without an approval, so another program may have replaced it. Nothing was opened or saved. Run agent-keyring add to start again."
         case .noAccounts: "No accounts are saved yet. The person must run: agent-keyring add"
@@ -45,7 +47,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
             "That is not a setup key this tool can use. It needs the base32 key or otpauth:// address of a normal 6-digit, 30-second code."
         case .badAccount: "The username and password must be filled in."
         case .secretsNeededAgain:
-            "To change the site, enter the password and the setup key again. To change the code field, enter the setup key again."
+            "To change the site, enter the username, the password and the setup key again. To change the code field, enter the setup key again."
         case .damagedAccount:
             "A saved account was changed outside this tool or is damaged. Nothing was opened. Remove it with agent-keyring remove. If that does not work, agent-keyring add offers to start again."
         case .unsafeFolder: "The storage folder is a link or belongs to someone else. Nothing was opened."
@@ -90,9 +92,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
             8
         case .browserUnreachable: 9
         case .unknownLabel, .noAccounts: 10
-        case .approvalUnavailable, .unprotectedKey, .damagedAccount,
-            .unsafeFolder:
-            11
+        case .approvalUnavailable, .keyRefused, .unprotectedKey, .damagedAccount, .unsafeFolder: 11
         case .storage, .sessionUnavailable, .internalError: 1
         }
     }

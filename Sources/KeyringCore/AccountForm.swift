@@ -1,4 +1,4 @@
-/// What the person typed. The password and setup key are empty when they should stay as they are.
+/// What the person typed. The username, password and setup key are empty when they should stay as they are.
 struct AccountDraft: Codable {
     var label = "", signInURL = "", username = "", password = "", setupKey = "", codeSelector = ""
 }

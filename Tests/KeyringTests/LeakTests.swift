@@ -475,7 +475,7 @@ private struct RefusalSteps {
             endTheWait()
         }
         let answers: [(String, Int32)] = [
-            ("no_answer", 4), ("approval_unavailable", 11),
+            ("no_answer", 4), ("approval_unavailable", 11), ("key_refused", 11),
         ]
         for (answer, code) in answers {
             tool.settings.answer = answer
