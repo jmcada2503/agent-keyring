@@ -318,7 +318,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `website_account` | 2 | The account has a sign-in page, so it is never copied. Use `login`. |
 | `app_account` | 2 | The account has no sign-in page. Use `copy`. If it is for a website, add the page with `edit` and change its password at the site. |
 | `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
-| `key_refused` | 11 | The key did not accept this approval. The accounts were not changed. First try again with your fingerprint: older keys accept nothing else. Only if that fails too, the accounts can no longer be opened. Then delete the file `key` in `~/Library/Application Support/agent-keyring` (this cannot be undone) and run `add`, which offers to start again without the old accounts. |
+| `key_refused` | 11 | The key did not accept this approval. The accounts were not changed. Try again with your fingerprint: older keys accept nothing else. If that fails too, this version cannot use the key. To start with an empty list, move the folder `~/Library/Application Support/agent-keyring` to another place, keep it, and run `add`. Do not delete anything in it. |
 | `damaged_account` | 11 | An account file was changed or is damaged, so none is opened. `edit <label>` fails with the same message for the damaged one. Delete it with `remove <label>`. If that fails too, `add` offers to start again. |
 
 `log` shows what happened before, and `doctor` finds problems with the setup.
