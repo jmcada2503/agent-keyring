@@ -135,7 +135,9 @@ The tests cannot do these things, because they need a person, the real Secure En
 8. `login` works in a normal Chrome window. The tests use a browser without a window.
 9. Save an account without a sign-in page. `copy` its password and paste it into a native app, an Electron app and a terminal. The text appears
    once, and a second paste some seconds later gives nothing. Then look at the clipboard history of Spotlight (macOS 26) and of any history
-   app that you use: the value must not be there.
+   app that you use: the value must not be there. If you use Universal Clipboard, paste on your iPhone
+   too: nothing may come.
+10. Save an app account, and make an app account of a website account. The prompt must say that agents can copy and read it.
 
 The automatic tests only imitate these events. They send a test message in place of the screen lock, move the clock in place of sleep, and
 send the signals of a log out.

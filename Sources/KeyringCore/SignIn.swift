@@ -10,7 +10,7 @@ struct Timing {
     /// How long a page without a form must stay that way to count as signed in: on a new path, and on the same path.
     var calm = 1.5
     var calmSamePath = 4.0
-    /// How long a copied value waits on the clipboard for somebody to paste it.
+    /// How long a copied value waits on the clipboard for somebody to paste it. A code never waits longer than it is valid.
     var copy = 30.0
     init() {}
 }

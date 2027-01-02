@@ -6,7 +6,7 @@ import Foundation
 enum Prompt {
     static func request(program: String, reason: String, minutes: Int) -> String {
         let said = plain(reason)
-        return text("let agents sign in with ALL your saved test accounts for \(minutes) minutes", program: program)
+        return text("let agents use ALL your saved test accounts for \(minutes) minutes", program: program)
             + ".\n\n" + (said.isEmpty ? "The agent gave no reason" : "The agent wrote:\n“\(said)”")
     }
     static func text(_ action: String, program: String) -> String {

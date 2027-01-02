@@ -227,7 +227,10 @@ final class SessionProcess {
             // An agent can read what is on the clipboard, and it must never get the credentials of a website.
             guard account.origin == nil else { throw KeyringError.websiteAccount }
             let value = try value(of: credential, in: account)
-            try DispatchQueue.main.sync { try putOnClipboard(value) }
+            var seconds = app.timing.copy
+            if credential == .code { seconds = min(seconds, TOTP.secondsLeft(at: Date().timeIntervalSince1970)) }
+            try DispatchQueue.main.sync { try putOnClipboard(value, for: seconds) }
+            reply.secondsToPaste = Int(seconds)
         } catch {
             reply = .failure(error as? KeyringError ?? .internalError)
         }
@@ -246,12 +249,12 @@ final class SessionProcess {
         }
     }
 
-    private func putOnClipboard(_ value: SecretBytes) throws {
+    private func putOnClipboard(_ value: SecretBytes, for seconds: Double) throws {
         clipboardTurn.lock()
         defer { clipboardTurn.unlock() }
         copied?.remove()
         let new = OncePaste(value, on: app.clipboard())
         copied = new
-        try new.offer(seconds: app.timing.copy)
+        try new.offer(seconds: seconds)
     }
 }

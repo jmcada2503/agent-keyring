@@ -178,8 +178,9 @@ public struct App {
         guard let fd = connect() else { throw KeyringError.locked }
         defer { close(fd) }
         let request = Request(command: "copy", label: options.label, credential: options.credential)
-        let text = "Copied. It can be pasted once, in the next \(Int(app.timing.copy)) seconds."
-        return show(try SocketClient.ask(request, on: fd), text: text, json: options.json)
+        let reply = try SocketClient.ask(request, on: fd)
+        let text = "Copied. It can be pasted once, in the next \(reply.secondsToPaste ?? 0) seconds."
+        return show(reply, text: text, json: options.json)
     }
 
     private func connectOrStart() throws -> Int32 {

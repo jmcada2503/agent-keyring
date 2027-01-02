@@ -371,7 +371,7 @@ func sampleAccount(_ label: String = "demo admin", url: String = "https://exampl
         let text = Prompt.request(program: "claude (in iTerm2)", reason: "Check the admin page on example.com", minutes: 60)
         #expect(
             text == """
-                let agents sign in with ALL your saved test accounts for 60 minutes.
+                let agents use ALL your saved test accounts for 60 minutes.
                 Asked by “claude (in iTerm2)”.
 
                 The agent wrote:

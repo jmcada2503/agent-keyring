@@ -205,7 +205,7 @@ belongs to macOS, so the tool never sees that password. If you allowed an Apple 
 that too. The prompt says for how long, which program asks, and the reason that the agent wrote:
 
 ```text
-"agent-keyring" is trying to let agents sign in with ALL your saved test accounts for 60 minutes.
+"agent-keyring" is trying to let agents use ALL your saved test accounts for 60 minutes.
 Asked by “claude (in iTerm2)”.
 
 The agent wrote:
@@ -253,12 +253,16 @@ Copied. It can be pasted once, in the next 30 seconds.
 
 - **It can be pasted once.** One second after the first paste, the tool removes it from the clipboard. It cannot do that at once, because some
   apps read the clipboard twice for one paste.
-- If nobody pastes it, it goes after 30 seconds. It also goes when the tool locks. What you copied yourself since then stays. What was on the
+- If nobody pastes it, it goes after 30 seconds, and a code as soon as it expires. It also goes when the tool locks. What you copied yourself since then stays. What was on the
   clipboard before is lost.
 - It stays on this Mac: your iPhone and your other Macs do not get it. It is also marked so that clipboard history apps leave it out.
-- A code is never given twice, and never in its last 5 seconds. So `copy` sometimes waits for the next one.
-- **Accounts with a sign-in page are never copied.** If you remove the site of such an account with `edit`, you must enter its password and
-  setup key again.
+- A code is never given twice for the same saved account, and never in its last 5 seconds. So `copy` sometimes waits for the next one.
+- **Accounts with a sign-in page are never copied.** If you remove the site of such an account with `edit`, you must enter its username,
+  password and setup key again, and approve once more.
+- **If you add a sign-in page to an app account**, also change its password at the site. Agents may have read the old one.
+
+When you save such an account, the approval prompt says so: `save an app account. Agents can copy and read its username, password and codes.`
+If you see this for a website, refuse it: the sign-in page is missing.
 
 **The agent can read what it copies**, and so can any other program that reads the clipboard first. Use this only when there is no web page, and
 see [what it does not protect against](#what-this-protects-against-and-what-it-doesnt).
@@ -312,7 +316,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `browser_unreachable` | 9 | No browser answered on that port. Start it with `--remote-debugging-port`, or correct `--port`. |
 | `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
 | `website_account` | 2 | The account has a sign-in page, so it is never copied. Use `login`. |
-| `app_account` | 2 | The account has no sign-in page. Use `copy`, or add the page with `edit`. |
+| `app_account` | 2 | The account has no sign-in page. Use `copy`. If it is for a website, add the page with `edit` and change its password at the site. |
 | `approval_unavailable` | 11 | macOS cannot ask you now. Is the screen locked, or does this Mac have no password? |
 | `key_refused` | 11 | The key comes from an older version and accepts only a fingerprint. The accounts are fine, so do not delete them. Try again with your fingerprint. |
 | `damaged_account` | 11 | An account file was changed or is damaged, so none is opened. `edit <label>` fails with the same message for the damaged one. Delete it with `remove <label>`. If that fails too, `add` offers to start again. |
@@ -353,7 +357,8 @@ A failed command says what is wrong. With `--json`, the short code is in `result
   and the counters in the folder, so the one-minute pause after a refusal is a courtesy and not a barrier. It cannot read the accounts
   that way. Killing the process also ends the hour.
 - **stop old account files from coming back.** Such a program can also put back the file of an account that you removed, or an older file
-  of an account that you changed. If an account must stop working, change its password at the site.
+  of an account that you changed. If an account must stop working, change its password at the site. Do the same when you add a sign-in
+  page to an app account: the old file would let agents copy the password again.
 - **stop sabotage of the failure limit.** An agent that controls the page can make a failed sign-in look like a success.
 - **protect `localhost` accounts from other programs here.** If your development server is not running, another program can take its port.
 - **survive a faked macOS.** The program that starts the tool can also put itself between it and some system services. That is hard to

@@ -105,7 +105,7 @@ The tool talks to the browser with the Chrome DevTools Protocol. It connects onl
    the username and password were never typed because the right fields were not there, the attempt does not count. Any other failure
    counts, and after two in a row the account is blocked until the tool is locked and unlocked again.
 4. It types the username and password and submits.
-5. If the site asks for a code, it calculates one and types it. A code is never used twice, and never in its last 5 seconds. So
+5. If the site asks for a code, it calculates one and types it. A code is never used twice for the same label, and never in its last 5 seconds. So
    the tool sometimes waits for the next one.
 6. It decides the result from yes-or-no facts: is there a password field, is there a code field, has the page finished loading, is there a
    new error message. If the form is gone and stays away, the sign-in worked. If the form comes back, or a new message appears next
@@ -125,8 +125,8 @@ An account with an empty sign-in page is an account of an app. `copy` works only
    reading.
 3. One second later, the process clears the clipboard. It cannot do it at once. For one paste, Chromium reads the clipboard twice, and
    [drops the paste if the clipboard changed in between](https://github.com/chromium/chromium/blob/main/third_party/blink/renderer/core/editing/commands/clipboard_commands.cc).
-   Apps made with Electron do the same.
-4. If nobody reads the text, the process clears the clipboard after 30 seconds, and also when it locks. If the process is killed before anybody
+   Apps made with Electron contain the same engine.
+4. If nobody reads the text, the process clears the clipboard after 30 seconds, and a code as soon as it expires. It also does so when it locks. If the process is killed before anybody
    read it, the promise is worth nothing. Only if it is killed by force in the second after a paste, the value stays.
 
 Before it clears, it checks the change counter of the clipboard. If another program has written there, it does nothing.
@@ -188,7 +188,8 @@ A background process that was never unlocked ends after about two minutes.
 The price is that anybody who knows the Mac password can open the accounts. macOS asks for it in its own window, and the tool never sees it.
 
 **Why a form in the terminal?** The person is already there. It opens only in a real terminal, which agents normally do not have. An agent that
-makes its own terminal could fill it in, so whoever changes or removes the site or the code field of an account must enter its secrets again. While a
+makes its own terminal could fill it in, so whoever changes or removes the site of an account must enter
+its username, password and setup key again, and whoever changes the code field must enter the setup key again. While a
 secret is typed, secure keyboard entry of macOS is on, as in every password field. The form uses the terminal's second screen, so nothing of
 it stays in the scrollback.
 
@@ -215,7 +216,9 @@ is tied to the document that was checked.
 
 **Why the clipboard only for apps?** An agent can read the clipboard, and so can other programs. For a website there is a better way: the tool
 types into the page, and the agent gets nothing. For other apps the clipboard is the simple way that works everywhere. So an account is for
-a website or for an app, never for both, and a website account cannot become an app account without its password and setup key.
+a website or for an app, never for both, and a website account cannot become an app account without its username, password and setup key.
+The approval before the form cannot know what the person will change. So if a website account becomes an app account, the tool asks once more,
+and that prompt says that agents can then copy and read it.
 
 **Why only the exact site, but any path?** Browsers separate websites by scheme, host and port, so everything on one such site can already
 read the same pages. A check of the path would add no protection. A looser rule, such as "any subdomain", could send a password to a site that

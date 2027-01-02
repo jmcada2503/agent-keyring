@@ -25,7 +25,7 @@ enum Output {
     static func details(of reply: Reply?) -> [String: Any] {
         let all: [String: Any?] = [
             "minutes_left": reply?.minutesLeft, "seconds_to_wait": reply?.secondsToWait, "origin": reply?.origin,
-            "path": reply?.path,
+            "path": reply?.path, "seconds_to_paste": reply?.secondsToPaste,
         ]
         return all.compactMapValues { $0 }
     }

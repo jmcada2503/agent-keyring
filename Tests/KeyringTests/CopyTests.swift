@@ -11,20 +11,22 @@ import Testing
         tool.settings.copySeconds = copySeconds
         return try tool.unlocked(url: "")
     }
-    private func copy(_ tool: Tool, _ credential: String) throws {
+    /// Returns how many seconds are left to paste it.
+    @discardableResult private func copy(_ tool: Tool, _ credential: String) throws -> Int {
         let result = try tool.run("copy", "demo", credential, "--json")
         #expect(result.code == 0 && result.result == "copied", "\(result)")
+        return result.json["seconds_to_paste"] as? Int ?? -1
     }
 
     @Test func eachCredentialCanBePastedOnce() throws {
         let tool = try appAccount()
         for (credential, value) in [("username", Fake.username), ("password", Fake.password)] {
-            try copy(tool, credential)
+            #expect(try copy(tool, credential) == 30)
             #expect(tool.clipboard.types?.contains(.init("org.nspasteboard.ConcealedType")) == true)
             #expect(tool.clipboard.types?.contains(.init("org.nspasteboard.TransientType")) == true)
             #expect(tool.paste() == value)
             #expect(tool.paste() == value)  // the same paste: some apps read twice
-            #expect(tool.clipboardIsEmpty(within: 5))
+            #expect(tool.clipboardIsEmpty(within: 2.5))
             #expect(tool.paste() == nil)
         }
         #expect(tool.log.contains("copy username") && tool.log.contains("copy password"))
@@ -39,6 +41,12 @@ import Testing
         try copy(tool, "code")  // waits for the next one
         let second = tool.paste()
         #expect(second?.count == 6 && second != first)
+    }
+    @Test func aCodeGoesWhenItExpires() throws {
+        let tool = try appAccount()
+        let seconds = try copy(tool, "code")
+        #expect((3..<30).contains(seconds))
+        #expect(tool.clipboardIsEmpty(within: Double(seconds) + 2))
     }
     @Test func withoutASetupKeyThereIsNoCode() throws {
         let tool = try Tool().unlocked(url: "", setupKey: "")
@@ -115,10 +123,42 @@ import Testing
     @Test func makingAnAppAccountOfAWebsiteAccountNeedsTheSecretsAgain() throws {
         let tool = Tool()
         try tool.add("one")
-        for (password, setupKey, code) in [("", "", 2), ("p", "", 2), ("", Fake.setupKey, 2), ("p", Fake.setupKey, 0)] {
-            tool.settings.form = .init(label: "one", signInURL: "", username: "u", password: password, setupKey: setupKey)
+        let key = Fake.setupKey
+        for (username, password, setupKey, code) in [
+            ("u", "", "", 2), ("u", "p", "", 2), ("u", "", key, 2), ("", "p", key, 2), ("u", "p", key, 0),
+        ] {
+            tool.settings.form = .init(
+                label: "one", signInURL: "", username: username, password: password, setupKey: setupKey)
             #expect(try tool.run("edit", "one").code == Int32(code))
         }
+    }
+
+    // MARK: What the person is told
+
+    private static let warning = "Agents can copy and read its username, password and codes."
+
+    @Test func savingAnAppAccountSaysThatAgentsCanReadIt() throws {
+        let tool = Tool()
+        try tool.add("one")
+        #expect(tool.lastPrompt.hasPrefix("save the test account “one”.\n"))
+        tool.settings.form = .init(label: "two", signInURL: "", username: "u", password: "p")
+        let saved = try tool.run("add")
+        // The label comes last, because somebody else may have chosen it.
+        #expect(tool.lastPrompt.hasPrefix("save an app account. \(Self.warning) Label: “two”.\nAsked by"))
+        #expect(saved.out.hasPrefix("Saved an app account. \(Self.warning) Label: “two”."))
+    }
+    @Test func makingAnAppAccountOfAWebsiteAccountAsksAgain() throws {
+        let tool = Tool()
+        try tool.add("one")
+        tool.settings.form = .init(
+            label: "one", signInURL: "", username: "u", password: "p", setupKey: Fake.setupKey)
+        let changed = try tool.run("edit", "one")
+        #expect(tool.lastPrompt.hasPrefix("change a website account into an app account. \(Self.warning) Label: “one”."))
+        #expect(changed.out.hasPrefix("Changed an app account. \(Self.warning) Label: “one”."))
+        // It is an app account already, so only the normal prompt comes.
+        let again = try tool.run("edit", "one")
+        #expect(tool.lastPrompt.hasPrefix("change the test account “one”."))
+        #expect(again.out.hasPrefix("Changed an app account."))
     }
     @Test func anAppAccountIsStoredWithAnEmptyAddress() throws {
         let account = try Account(

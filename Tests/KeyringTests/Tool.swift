@@ -102,7 +102,7 @@ final class Tool: @unchecked Sendable {
     deinit {
         _ = try? run("lock")
         clipboard.releaseGlobally()
-        for file in [folder, config, program.deletingLastPathComponent()] { try? FileManager.default.removeItem(at: file) }
+        for file in [folder, config, config.appendingPathExtension("prompts"), program.deletingLastPathComponent()] { try? FileManager.default.removeItem(at: file) }
     }
     private func save() { try! JSONEncoder().encode(settings).write(to: config, options: .atomic) }
 
@@ -164,6 +164,8 @@ final class Tool: @unchecked Sendable {
     // MARK: Looking at what it does
 
     var log: String { (try? String(contentsOf: folder.appendingPathComponent("log"), encoding: .utf8)) ?? "" }
+    /// The text of the last approval prompt.
+    var lastPrompt: String { FakeKeys.prompts(config).last ?? "" }
     var socket: URL { folder.appendingPathComponent("socket") }
 
     func sessionProcess() throws -> pid_t {

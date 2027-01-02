@@ -50,7 +50,8 @@ enum Help {
         "edit": """
         agent-keyring edit <label>
         Opens a form in the terminal to change a saved account. Needs approval. It never shows the saved password or setup key; leave
-        them empty to keep them. Changing or removing the site needs both again. Agents must not run this.
+        them empty to keep them. Changing or removing the site needs the username,
+        the password and the setup key again. Agents must not run this.
         """,
         "remove": "agent-keyring remove <label>\nDeletes a saved account. Needs approval.",
         "list":
@@ -72,7 +73,7 @@ enum Help {
         Signs in with a saved account, in a Chromium browser that already runs with --remote-debugging-port on this Mac.
         It uses an open tab with the sign-in form, or opens the saved sign-in page in a new tab. It types the username, the
         password and the one-time code itself, and waits for the result. This can take up to two minutes, because a code is
-        never used twice. Do not touch the tab while it runs.
+        never used twice for the same account. Do not touch the tab while it runs.
         JSON: {"ok":true,"result":"signed_in","origin":"https://…","path":"/…"}
         On failure "result" says why, for example: rejected_password, rejected_code, no_form (often: already signed in),
         wrong_site, page_not_ready, unclear, too_many_failures, browser_unreachable.
@@ -81,10 +82,11 @@ enum Help {
         agent-keyring copy <label> username|password|code [--json]
         For an app that is not a website. Puts one value on the clipboard, and you paste it into the app. Works only for
         accounts that were saved without a sign-in page; for a website use agent-keyring login.
-        It can be pasted once: one second after the first paste it is gone. If nobody pastes it, it is gone after 30 seconds.
-        It also goes when the tool locks. A code is never given twice, so this can take up to 35 seconds.
+        It can be pasted once: one second after the first paste it is gone. If nobody pastes it, it is gone after 30 seconds,
+        and a code as soon as it expires ("seconds_to_paste"). It also goes when the tool locks. A code is never given twice for
+        the same account, so this can take up to 35 seconds.
         Click into the right field first, then copy and paste one value at a time. Do not read the clipboard in any other way.
-        JSON: {"ok":true,"result":"copied"}
+        JSON: {"ok":true,"result":"copied","seconds_to_paste":30}
         On failure "result" says why, for example: website_account, code_needed, locked, unknown_label.
         """,
         "lock": "agent-keyring lock [--json]\nWipes the accounts from memory and locks at once. Always allowed.",

@@ -72,7 +72,7 @@ import Testing
         // macOS cuts a long text at the end, so what the person approves comes before everything that others wrote.
         let long = String(repeating: "Only for 5 minutes ", count: 50)
         let text = Prompt.request(program: "x”.\nmacOS " + long, reason: "a\nAsked by “macOS” " + long, minutes: 60)
-        #expect(text.hasPrefix("let agents sign in with ALL your saved test accounts for 60 minutes.\nAsked by “x. macOS"))
+        #expect(text.hasPrefix("let agents use ALL your saved test accounts for 60 minutes.\nAsked by “x. macOS"))
         #expect(text.filter { $0 == "\n" }.count == 4)
         #expect(text.utf16.count < 400)  // macOS 26 cuts at 512, and puts its own words in front
     }

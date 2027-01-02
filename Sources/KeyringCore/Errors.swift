@@ -46,7 +46,7 @@ enum KeyringError: String, Error, Equatable, CaseIterable {
             "That is not a setup key this tool can use. It needs the base32 key or otpauth:// address of a normal 6-digit, 30-second code."
         case .badAccount: "The username and password must be filled in."
         case .secretsNeededAgain:
-            "To change or remove the site, enter the password and the setup key again. To change the code field, enter the setup key again."
+            "To change or remove the site, enter the username, the password and the setup key again. To change the code field, enter the setup key again."
         case .websiteAccount:
             "This account is for a website, so it is never copied. Sign in with agent-keyring login."
         case .appAccount: "This account is for an app and has no sign-in page. Use agent-keyring copy."

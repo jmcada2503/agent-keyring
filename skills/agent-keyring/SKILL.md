@@ -36,9 +36,9 @@ fingerprint or their Mac password.
 Some accounts are saved for a desktop app. `login` then answers `app_account`. Use `copy` after the same approval:
 
 1. Click into the username field of the app.
-2. Run `agent-keyring copy "<label>" username --json`, and paste right away with Cmd-V. It can be pasted once, within 30 seconds.
+2. Run `agent-keyring copy "<label>" username --json`, and paste right away with Cmd-V. It can be pasted once, within `seconds_to_paste` seconds.
 3. Check that the field is filled. Then do the same with `password`, and with `code` if the app asks for one. Copy one value at a time. `code` can
-   take up to 35 seconds.
+   take up to 35 seconds, and may have only a few seconds left. If you were too late, copy it again.
 
 Never read the clipboard, for example with `pbpaste`: that uses up the one paste, and shows you a secret. Paste only into the sign-in form of
 the app that the account is for. `website_account` means that the account is for a website: use `login`.

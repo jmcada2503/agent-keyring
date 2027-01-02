@@ -9,6 +9,7 @@ struct Request: Codable {
 struct Reply: Codable {
     var ok: Bool, result: String
     var minutesLeft: Int? = nil, secondsToWait: Int? = nil, origin: String? = nil, path: String? = nil
+    var secondsToPaste: Int? = nil
     static func failure(_ e: KeyringError) -> Reply { Reply(ok: false, result: e.rawValue) }
 }
 
