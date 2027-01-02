@@ -160,11 +160,16 @@ If I refuse, do not ask again unless I tell you to.
 ## How approval works
 
 When an agent runs `request`, macOS asks for your fingerprint. You can always choose to enter your Mac password there instead. It is the
-normal password of your Mac, and the window belongs to macOS: the tool never sees that password. The prompt says which program asks, for how long, and the reason that the
-agent wrote:
+normal password of your Mac, and the window belongs to macOS: the tool never sees that password. The prompt says for how long, which
+program asks, and the reason that the agent wrote:
 
-> "agent-keyring" is trying to let claude (in iTerm2) sign in with ALL your saved test accounts for 60 minutes. The agent wrote: “Check the
-> admin page on example.com”
+```text
+"agent-keyring" is trying to let agents sign in with ALL your saved test accounts for 60 minutes.
+Asked by: claude (in iTerm2)
+
+The agent wrote:
+“Check the admin page on example.com”.
+```
 
 - **One approval opens all saved accounts**, for up to 60 minutes. An agent can ask for less with `--minutes`.
 - Using the tool, or asking again, does not make the time longer.
