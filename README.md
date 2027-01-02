@@ -194,6 +194,7 @@ To sign in to a website with a test account, use `agent-keyring` (see `agent-key
 Find the label of the account with `agent-keyring list --json`, and check `agent-keyring status --json`.
 If it is locked, run `agent-keyring request --reason "<what and where>" --json`.
 Then run `agent-keyring login "<label>" --port <port> --json`, and `agent-keyring lock` when you are done.
+For an app that is not a website, run `agent-keyring copy "<label>" username|password|code --json` and paste it once, at once.
 Never ask me for a password or code, and never try to read one from a page.
 If I refuse, do not ask again unless I tell you to.
 ```
@@ -311,7 +312,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `page_refused_input`, `page_changed` | 8 | The form did not accept the text, or the page changed during typing. Nothing was sent. Do not touch the tab while `login` runs. |
 | `unsafe_form` | 8 | The form would put the password in the address or send it to another site. The tool stopped it. Tell the people who make the site. |
 | `no_code_step` | 8 | The page showed no code field that the tool knows. Run `edit`, put a CSS selector in "Code field", for example `#code`, and enter the setup key again. |
-| `code_needed` | 8 | The site asked for a code, but no setup key is saved. Add it with `edit`. |
+| `code_needed` | 8 | A code is needed, but no setup key is saved. Add it with `edit`. |
 | `unclear` | 8 | Everything was sent, but the page showed no clear result in time. Look at the page before you try again. |
 | `browser_unreachable` | 9 | No browser answered on that port. Start it with `--remote-debugging-port`, or correct `--port`. |
 | `unknown_label`, `no_accounts` | 10 | Run `list` to see the labels, or `add` to save an account. |
