@@ -77,8 +77,8 @@ import Testing
         #expect(try tool.run("list").out == "two\n")
     }
 
-    /// The way out that the message of `key_refused` describes, for a key that can never be used again.
-    @Test func afterARefusingKeyIsDeletedAddOffersToStartAgain() throws {
+    /// The way out that the message of `key_refused` describes. It can be undone.
+    @Test func withARefusingKeyTheFolderCanBeMovedAwayAndBack() throws {
         let tool = Tool()
         try tool.add("one")
         tool.settings.answer = "key_refused"
@@ -87,10 +87,16 @@ import Testing
             label: "two", signInURL: "https://example.com/", username: "u", password: "p", setupKey: "")
         #expect(try tool.run("add").code == 11)
         #expect(try tool.run("list").out == "one\n")
-        try FileManager.default.removeItem(at: tool.folder.appendingPathComponent("key"))
+
+        let kept = temporaryFolder()
+        try FileManager.default.moveItem(at: tool.folder, to: kept)
         tool.settings.answer = nil
         #expect(try tool.run("add").code == 0)
         #expect(try tool.run("list").out == "two\n")
+
+        try FileManager.default.removeItem(at: tool.folder)
+        try FileManager.default.moveItem(at: kept, to: tool.folder)
+        #expect(try tool.run("list").out == "one\n")
         #expect(try tool.run("request", "--reason", "x", "--json").result == "unlocked")
     }
 
