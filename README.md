@@ -161,9 +161,9 @@ Choose **Save** and press Enter. Then approve with Touch ID or your Mac password
 **The sign-in page must be the page that shows the username and password fields.** Another page of the same site, such as the home page
 `https://example.com/`, does not work, even if it has a "Sign in" link. The tool does not follow links. It then fails with `no_form`.
 
-**To correct an account**, run `agent-keyring edit "demo admin"`. You approve first, and then the same form opens. Leave the password and
-the setup key empty to keep the saved ones. If you change to another site,
-enter both again. If you change the code field, enter the setup key again.
+**To correct an account**, run `agent-keyring edit "demo admin"`. You approve first, and then the same form opens. It does not
+show the saved username, password and setup key. Leave them empty to keep them. If you change to another site, enter all three again. If
+you change the code field, enter the setup key again.
 
 **The authenticator setup key is not the 6-digit code.** It is the long secret from which an authenticator app makes the codes. A site
 shows it when you turn on two-step sign-in: as a QR code, and often also as text under a link such as "Can't scan the code?". It looks like
@@ -248,7 +248,7 @@ another server-rendered React site with a very late script it could submit too e
 | `login <label> [--port 9333]` | Signs in, in a browser that is already running | must be unlocked |
 | `lock` | Locks at once | no |
 | `add` | Opens the form to save an account. Only in a terminal | yes |
-| `edit <label>` | Opens the form to change an account. Only in a terminal. Never shows the saved password or setup key | yes |
+| `edit <label>` | Opens the form to change an account. Only in a terminal. Never shows the saved username, password or setup key | yes |
 | `remove <label>` | Deletes an account | yes |
 | `log` | Shows who unlocked it, and which account was used where | no |
 | `doctor` | Checks the setup | no |
@@ -274,7 +274,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 | `rejected_code` | 6 | The site did not accept the code. Check the setup key, and that the clock of the Mac is right. |
 | `too_many_failures` | 7 | Two sign-ins in a row failed, so this account is blocked, to stop the site from locking it. Solve the problem, then `lock` and `request` again. |
 | `no_form` | 8 | The page shows no password field. Is the saved address the page **with the form**? Is the browser already signed in? Is the form inside a frame? |
-| `wrong_site` | 8 | The page went to another site. Save the address where the form really is, with `edit`. |
+| `wrong_site` | 8 | The page went to another site. Save the address where the form really is, with `edit`, and enter the username, password and setup key again. |
 | `ambiguous_form` | 8 | The tool cannot tell which field to use, or found no submit button. If the problem is the code field, set "Code field" with `edit`, and enter the setup key again. |
 | `page_not_ready` | 8 | The page did not finish loading in time. Nothing was sent. Try again. |
 | `page_refused_input`, `page_changed` | 8 | The form did not accept the text, or the page changed during typing. Nothing was sent. Do not touch the tab while `login` runs. |
