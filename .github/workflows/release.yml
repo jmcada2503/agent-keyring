@@ -26,10 +26,11 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -41,5 +42,5 @@ jobs:
         run: |
           tar -xzf agent-keyring.tar.gz
           checksum=$(sha256sum agent-keyring/agent-keyring | cut -d ' ' -f 1)
-          echo gh release create "$GITHUB_REF_NAME" agent-keyring.tar.gz --verify-tag \
+          gh release create "$GITHUB_REF_NAME" agent-keyring.tar.gz --verify-tag \
             --notes "SHA-256 of the program \`agent-keyring\`: \`$checksum\`"
