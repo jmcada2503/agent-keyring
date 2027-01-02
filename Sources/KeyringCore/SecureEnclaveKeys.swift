@@ -69,7 +69,7 @@ struct SecureEnclaveKeys: KeyProvider {
     }
     static func translate(_ error: Error?) -> KeyringError {
         switch (error as? LAError)?.code {
-        case .userCancel, .userFallback, .authenticationFailed: .refused
+        case .userCancel, .authenticationFailed: .refused
         case .systemCancel, .appCancel: .noAnswer
         default: .approvalUnavailable
         }
