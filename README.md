@@ -20,7 +20,7 @@ less safe, because the agent can read what it pastes.
 
 You need a Mac with Apple silicon, macOS 15 or newer, and a Chromium browser such as Google Chrome.
 
-**1. Download and install the tool.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
+**1. Download and install it.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
 `/usr/local`: it could no longer install or update programs.
 
 ```sh
@@ -31,7 +31,7 @@ sudo install -d -o root -g wheel -m 755 /usr/local/bin &&
 sudo install -o root -g wheel -m 755 agent-keyring /usr/local/bin/agent-keyring
 ```
 
-Use `curl`, not a browser: the program is not notarized by Apple, so macOS blocks it after a download with a browser.
+Do not download it with a browser: macOS would block it, because it is not notarized by Apple.
 
 **2. Check it.** The checksum must be the one on the [release page](https://github.com/jmcada2503/agent-keyring/releases/latest), and every
 line of `doctor` must start with `ok`:
@@ -41,19 +41,17 @@ shasum -a 256 /usr/local/bin/agent-keyring
 agent-keyring doctor
 ```
 
-GitHub builds the program from the code in this repository, so you trust both. If you do not want that,
-[build it yourself](docs/development.md#building).
-
-**3. Add the skill**, so that your AI agent knows when and how to use the tool. For Claude Code:
+**3. Add the skill**, so that your AI agent knows how to use it. This is for Claude Code. For Codex, Gemini CLI and GitHub Copilot CLI, use
+`~/.agents/skills` instead.
 
 ```sh
-mkdir -p ~/.claude/skills
-cp -R skills/agent-keyring ~/.claude/skills/
+mkdir -p ~/.claude/skills && cp -R skills/agent-keyring ~/.claude/skills/
 ```
 
-For Codex, Gemini CLI and GitHub Copilot CLI, use `~/.agents/skills` instead.
+GitHub builds this package from the code here, so you trust GitHub and this repository. You can also
+[build it yourself](docs/development.md#building).
 
-Next: [save your first account](#first-use). See also [Update or uninstall](#update-or-uninstall).
+Next: [save your first account](#first-use).
 
 ## Example
 
@@ -313,7 +311,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 
 ## Update or uninstall
 
-To update, run `agent-keyring lock`, and then do the steps in [Install](#install) again. Your saved accounts stay.
+To update, run `agent-keyring lock` and do the [Install](#install) steps again. Your saved accounts stay.
 
 To uninstall, run `agent-keyring lock` and `sudo rm /usr/local/bin/agent-keyring`. Then delete the saved accounts in
 `~/Library/Application Support/agent-keyring`, the copied skill, and the browser profile of the agent (for example `~/agent-browser`).
