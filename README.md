@@ -18,26 +18,31 @@ less safe, because the agent can read what it pastes.
 
 ## Install
 
-You need a Mac with Apple silicon, macOS 15 or newer, a Chromium browser such as Google Chrome, and Apple's Command Line Tools with
-Swift 6 or newer (`xcode-select --install`).
+You need a Mac with Apple silicon, macOS 15 or newer, and a Chromium browser such as Google Chrome.
 
-**1. Build and install the tool.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
+**1. Download and install the tool.** It is installed as root, so that no agent can replace it. Stop here if you use an old Intel Homebrew in
 `/usr/local`: it could no longer install or update programs.
 
 ```sh
-git clone https://github.com/jmcada2503/agent-keyring.git
-cd agent-keyring
-scripts/build.sh
-sudo install -d -o root -g wheel -m 755 /usr/local/bin
-sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
+curl -fLO https://github.com/jmcada2503/agent-keyring/releases/latest/download/agent-keyring.tar.gz &&
+tar -xzf agent-keyring.tar.gz &&
+cd agent-keyring &&
+sudo install -d -o root -g wheel -m 755 /usr/local/bin &&
+sudo install -o root -g wheel -m 755 agent-keyring /usr/local/bin/agent-keyring
 ```
 
-**2. Check it.** The checksum must be the one that `build.sh` printed, and every line of `doctor` must start with `ok`:
+Use `curl`, not a browser: the program is not notarized by Apple, so macOS blocks it after a download with a browser.
+
+**2. Check it.** The checksum must be the one on the [release page](https://github.com/jmcada2503/agent-keyring/releases/latest), and every
+line of `doctor` must start with `ok`:
 
 ```sh
 shasum -a 256 /usr/local/bin/agent-keyring
 agent-keyring doctor
 ```
+
+GitHub builds the program from the code in this repository, so you trust both. If you do not want that,
+[build it yourself](docs/development.md#building).
 
 **3. Add the skill**, so that your AI agent knows when and how to use the tool. For Claude Code:
 
@@ -308,14 +313,7 @@ A failed command says what is wrong. With `--json`, the short code is in `result
 
 ## Update or uninstall
 
-To update, run this in the folder with the code. Your saved accounts stay. Then copy the skill again, as in [Install](#install).
-
-```sh
-agent-keyring lock &&
-git pull &&
-scripts/build.sh &&
-sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
-```
+To update, run `agent-keyring lock`, and then do the steps in [Install](#install) again. Your saved accounts stay.
 
 To uninstall, run `agent-keyring lock` and `sudo rm /usr/local/bin/agent-keyring`. Then delete the saved accounts in
 `~/Library/Application Support/agent-keyring`, the copied skill, and the browser profile of the agent (for example `~/agent-browser`).

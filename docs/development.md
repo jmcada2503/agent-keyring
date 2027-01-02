@@ -6,16 +6,35 @@ You need an Apple silicon Mac with macOS 15 or newer, and Apple's Command Line T
 packages to download.
 
 ```sh
+git clone https://github.com/jmcada2503/agent-keyring.git &&
+cd agent-keyring &&
 scripts/build.sh
 ```
 
-It makes the release build, signs it with the hardened runtime, checks the signature, and puts the program in `dist/agent-keyring`. The
-signature is "ad hoc": it needs no Apple account. To install the program, see the [README](../README.md#install).
+The script makes the release build, signs it with the hardened runtime, checks the signature, and puts the program in `dist/agent-keyring`. The
+signature is "ad hoc": it needs no Apple account.
+
+To install your own build, or to update to it, run this in the same folder. Nothing is installed if the build fails:
+
+```sh
+scripts/build.sh &&
+sudo install -d -o root -g wheel -m 755 /usr/local/bin &&
+sudo install -o root -g wheel -m 755 dist/agent-keyring /usr/local/bin/agent-keyring
+```
+
+Run `agent-keyring lock` before an update. Afterwards, `shasum -a 256 /usr/local/bin/agent-keyring` must show the checksum that the script
+printed. It is not the one on the release page. Then [add the skill](../README.md#install).
 
 Do not install the plain result of `swift build`. It has no hardened runtime, so other programs could read its memory. `agent-keyring doctor`
 reports this.
 
 Format the code with `swift format`. The settings are in `.swift-format`.
+
+## Making a release
+
+Push a tag that starts with `v`, for example `v1.0.0`. GitHub then builds the program and publishes it as a release, with its checksum. The
+steps are in `.github/workflows/release.yml`. A pull request builds the same package, but does not publish it. No tests run there, so run
+them first.
 
 ## Running the tests
 

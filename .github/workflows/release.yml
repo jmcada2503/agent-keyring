@@ -1,0 +1,46 @@
+# Builds the package that people download. A pull request only builds it; a tag such as v1.0.0 also publishes it as a release.
+name: Release package
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/build.sh
+      - name: Pack
+        run: |
+          mkdir agent-keyring
+          cp -R dist/agent-keyring skills LICENSE agent-keyring/
+          tar -czf agent-keyring.tar.gz agent-keyring
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: agent-keyring.tar.gz
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tar -xzf agent-keyring.tar.gz
+          checksum=$(sha256sum agent-keyring/agent-keyring | cut -d ' ' -f 1)
+          gh release create "$GITHUB_REF_NAME" agent-keyring.tar.gz --verify-tag \
+            --notes "SHA-256 of the program \`agent-keyring\`: \`$checksum\`"
